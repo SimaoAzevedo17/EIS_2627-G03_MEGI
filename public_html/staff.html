@@ -151,6 +151,10 @@
                         </tbody>
                     </table>
                 </div>
+                <h4 class="form-heading">Pedidos submetidos pelos estafetas</h4>
+                <p class="section-description">Reveja o documento e os dados de cada pedido antes de aprovar ou rejeitar.</p>
+                <div class="order-list" id="staff-vehicle-requests" aria-live="polite"></div>
+                <div class="form-alert" id="staff-vehicle-alert" role="status" aria-live="polite"></div>
             </section>
         </div>
     </main>
@@ -159,6 +163,7 @@
         <p>&copy; 2026 PandaExpress · Entregas com espírito de Natal</p>
     </footer>
     <script src="profile.js"></script>
+    <script src="vehicle-workflow.js"></script>
     <script>
         const vehicleDocumentFilter = document.getElementById('vehicle-document-filter');
         const vehicleRows = Array.from(document.querySelectorAll('#vehicle-approvals-list tr'));

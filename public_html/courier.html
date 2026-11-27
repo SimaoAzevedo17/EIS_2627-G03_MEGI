@@ -67,6 +67,103 @@
             </form>
         </section>
 
+        <section class="dashboard-panel" aria-labelledby="vehicle-management-heading">
+            <h3 class="section-heading" id="vehicle-management-heading">Gestão dos meus veículos</h3>
+            <p class="section-description">Novos veículos, documentos de inspeção e alterações ficam pendentes até serem verificados pelo staff. Os documentos devem ser PDF ou imagem e ter no máximo 1 MB.</p>
+
+            <h4 class="form-heading">Veículos registados</h4>
+            <div class="table-wrapper">
+                <table class="data-table">
+                    <thead>
+                        <tr><th scope="col">Matrícula</th><th scope="col">Veículo</th><th scope="col">Inspeção</th></tr>
+                    </thead>
+                    <tbody id="courier-vehicles-list"></tbody>
+                </table>
+            </div>
+
+            <h4 class="form-heading">Adicionar veículo</h4>
+            <form class="dashboard-form" id="new-vehicle-form" novalidate>
+                <div class="form-alert" id="new-vehicle-alert" role="alert" aria-live="polite"></div>
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="new-vehicle-plate">Matrícula <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input id="new-vehicle-plate" name="plate" type="text" autocomplete="off" required>
+                    </div>
+                    <div class="field">
+                        <label for="new-vehicle-type">Tipo <span class="required-mark" aria-hidden="true">*</span></label>
+                        <select id="new-vehicle-type" name="type" required>
+                            <option value="">Selecione o tipo</option>
+                            <option value="Carrinha">Carrinha</option>
+                            <option value="Motociclo">Motociclo</option>
+                            <option value="Automóvel">Automóvel</option>
+                        </select>
+                    </div>
+                    <div class="field field-full">
+                        <label for="new-vehicle-model">Marca e modelo <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input id="new-vehicle-model" name="model" type="text" required>
+                    </div>
+                    <div class="field field-full">
+                        <label for="new-vehicle-inspection">Documento de inspeção <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input id="new-vehicle-inspection" name="inspection" type="file" accept="application/pdf,image/*" required>
+                    </div>
+                    <div class="field field-full">
+                        <button class="primary-button" type="submit">Enviar veículo para aprovação</button>
+                    </div>
+                </div>
+            </form>
+
+            <h4 class="form-heading">Atualizar inspeção de veículo existente</h4>
+            <form class="dashboard-form" id="inspection-update-form" novalidate>
+                <div class="form-alert" id="inspection-update-alert" role="alert" aria-live="polite"></div>
+                <div class="form-grid">
+                    <div class="field field-full">
+                        <label for="inspection-vehicle">Veículo <span class="required-mark" aria-hidden="true">*</span></label>
+                        <select id="inspection-vehicle" name="vehicle_id" data-vehicle-select required></select>
+                    </div>
+                    <div class="field field-full">
+                        <label for="inspection-document">Novo documento de inspeção <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input id="inspection-document" name="inspection" type="file" accept="application/pdf,image/*" required>
+                    </div>
+                    <div class="field field-full">
+                        <button class="primary-button" type="submit">Enviar inspeção para aprovação</button>
+                    </div>
+                </div>
+            </form>
+
+            <h4 class="form-heading">Alterar dados de veículo existente</h4>
+            <form class="dashboard-form" id="vehicle-change-form" novalidate>
+                <div class="form-alert" id="vehicle-change-alert" role="alert" aria-live="polite"></div>
+                <div class="form-grid">
+                    <div class="field field-full">
+                        <label for="change-vehicle">Veículo <span class="required-mark" aria-hidden="true">*</span></label>
+                        <select id="change-vehicle" name="vehicle_id" data-vehicle-select required></select>
+                    </div>
+                    <div class="field">
+                        <label for="change-vehicle-plate">Matrícula proposta <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input id="change-vehicle-plate" name="plate" type="text" required>
+                    </div>
+                    <div class="field">
+                        <label for="change-vehicle-type">Tipo proposto <span class="required-mark" aria-hidden="true">*</span></label>
+                        <select id="change-vehicle-type" name="type" required>
+                            <option value="Carrinha">Carrinha</option>
+                            <option value="Motociclo">Motociclo</option>
+                            <option value="Automóvel">Automóvel</option>
+                        </select>
+                    </div>
+                    <div class="field field-full">
+                        <label for="change-vehicle-model">Marca e modelo propostos <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input id="change-vehicle-model" name="model" type="text" required>
+                    </div>
+                    <div class="field field-full">
+                        <button class="primary-button" type="submit">Enviar alterações para aprovação</button>
+                    </div>
+                </div>
+            </form>
+
+            <h4 class="form-heading">Estado dos pedidos</h4>
+            <div class="order-list" id="courier-vehicle-requests" aria-live="polite"></div>
+        </section>
+
         <section class="courier-section" aria-labelledby="vehicle-heading">
             <h3 class="section-heading" id="vehicle-heading">Seleção do veículo ativo</h3>
             <p class="section-description">Selecione um veículo registado para esta rota.</p>
@@ -148,6 +245,7 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
             integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <script src="profile.js"></script>
+    <script src="vehicle-workflow.js"></script>
     <script>
         const feupCoordinates = [41.1778, -8.5980];
         const sampleDestination = [41.1496, -8.6109];
