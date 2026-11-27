@@ -10,6 +10,50 @@
     let orders = [];
     let storageReady = true;
 
+    function createDemoOrders() {
+        const createdAt = new Date().toISOString();
+        return [
+            {
+                id: 'CMS-1043',
+                products: [{
+                    description: 'Envelope pequeno',
+                    category: 'Documentos',
+                    weightKg: 8,
+                    volumeM3: 0.06,
+                    quantity: 1
+                }],
+                totalWeightKg: 8,
+                totalVolumeM3: 0.06,
+                origin: [41.1778, -8.598],
+                destination: [41.1496, -8.6109],
+                status: 'available',
+                createdAt,
+                assignedVehicle: null,
+                vehicleId: null,
+                cancellationCount: 0
+            },
+            {
+                id: 'CMS-1044',
+                products: [{
+                    description: 'Caixa de produtos',
+                    category: 'Mercadorias',
+                    weightKg: 60,
+                    volumeM3: 0.6,
+                    quantity: 2
+                }],
+                totalWeightKg: 120,
+                totalVolumeM3: 1.2,
+                origin: [41.1778, -8.598],
+                destination: [41.1824, -8.6891],
+                status: 'available',
+                createdAt,
+                assignedVehicle: null,
+                vehicleId: null,
+                cancellationCount: 0
+            }
+        ];
+    }
+
     function showMessage(element, message, status) {
         if (!element) {
             return;
@@ -21,7 +65,8 @@
     function loadOrders() {
         const storedValue = localStorage.getItem(ordersKey);
         if (!storedValue) {
-            orders = [];
+            orders = createDemoOrders();
+            saveOrders();
             return;
         }
 
@@ -29,7 +74,10 @@
         if (!Array.isArray(storedOrders)) {
             throw new TypeError('Os dados das encomendas têm um formato inválido.');
         }
-        orders = storedOrders;
+        orders = storedOrders.length > 0 ? storedOrders : createDemoOrders();
+        if (storedOrders.length === 0) {
+            saveOrders();
+        }
     }
 
     function saveOrders() {
