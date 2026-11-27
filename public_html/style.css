@@ -783,6 +783,44 @@ a {
     box-shadow: 0 8px 24px rgba(34, 57, 42, 0.06);
 }
 
+.courier-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+    padding: 0.5rem;
+    border: 1px solid #e1e4d9;
+    border-radius: 14px;
+    background: #f3f2e9;
+}
+
+.courier-tab {
+    min-width: 0;
+    min-height: 48px;
+    padding: 0.75rem 0.5rem;
+    border: 0;
+    border-radius: 10px;
+    color: var(--muted);
+    background: transparent;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.courier-tab[aria-selected="true"] {
+    color: var(--primary);
+    background: var(--surface);
+    box-shadow: 0 1px 4px rgba(34, 57, 42, 0.12);
+}
+
+.courier-tab-panel {
+    min-width: 0;
+}
+
+.courier-orders-panel > .courier-section:first-child {
+    margin-top: 0;
+}
+
 .dashboard-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -804,6 +842,10 @@ a {
 
 .dashboard-panel .section-description {
     margin-bottom: 1.25rem;
+}
+
+#courier-vehicles-panel .form-heading {
+    margin: 1.25rem 0 0.75rem;
 }
 
 .team-grid {

@@ -25,10 +25,20 @@
     <main class="page-main">
         <div class="intro">
             <h2>Painel do Estafeta</h2>
-            <p>Consulte a rota e atualize o estado da encomenda de demonstração.</p>
+            <p>Escolha uma secção para consultar os seus dados, gerir veículos ou acompanhar encomendas.</p>
         </div>
 
-        <section class="dashboard-panel" aria-labelledby="profile-heading">
+        <div class="courier-tabs" role="tablist" aria-label="Secções do painel do estafeta">
+            <button class="courier-tab" id="courier-profile-tab" type="button" role="tab"
+                    aria-selected="false" aria-controls="courier-profile-panel" tabindex="-1">Dados pessoais</button>
+            <button class="courier-tab" id="courier-vehicles-tab" type="button" role="tab"
+                    aria-selected="false" aria-controls="courier-vehicles-panel" tabindex="-1">Veículos</button>
+            <button class="courier-tab" id="courier-orders-tab" type="button" role="tab"
+                    aria-selected="true" aria-controls="courier-orders-panel">Encomendas</button>
+        </div>
+
+        <section class="dashboard-panel courier-tab-panel" id="courier-profile-panel" role="tabpanel"
+                 aria-labelledby="courier-profile-tab" tabindex="0" hidden>
             <h3 class="section-heading" id="profile-heading">Os meus dados pessoais</h3>
             <p class="section-description">Consulte os seus dados e selecione Alterar para os editar.</p>
             <form class="dashboard-form profile-form" data-profile-form data-profile-role="courier" novalidate>
@@ -67,7 +77,8 @@
             </form>
         </section>
 
-        <section class="dashboard-panel" aria-labelledby="vehicle-management-heading">
+        <section class="dashboard-panel courier-tab-panel" id="courier-vehicles-panel" role="tabpanel"
+                 aria-labelledby="courier-vehicles-tab" tabindex="0" hidden>
             <h3 class="section-heading" id="vehicle-management-heading">Gestão dos meus veículos</h3>
             <p class="section-description">Novos veículos, documentos de inspeção e alterações ficam pendentes até serem verificados pelo staff. Os documentos devem ser PDF ou imagem e ter no máximo 1 MB.</p>
 
@@ -180,6 +191,8 @@
             <div class="order-list" id="courier-vehicle-requests" aria-live="polite"></div>
         </section>
 
+        <div class="courier-tab-panel courier-orders-panel" id="courier-orders-panel" role="tabpanel"
+             aria-labelledby="courier-orders-tab" tabindex="0">
         <section class="courier-section" aria-labelledby="available-orders-heading">
             <h3 class="section-heading" id="available-orders-heading">Encomendas disponíveis</h3>
             <p class="section-description">Aceite uma encomenda e escolha um veículo disponível que comporte o peso e o volume totais.</p>
@@ -241,6 +254,7 @@
                 </table>
             </div>
         </section>
+        </div>
     </main>
 
     <footer class="site-footer">
@@ -253,6 +267,44 @@
     <script src="vehicle-workflow.js"></script>
     <script src="order-workflow.js"></script>
     <script>
+        const courierTabs = Array.from(document.querySelectorAll('.courier-tab'));
+        const courierTabPanels = courierTabs.map((tab) => document.getElementById(tab.getAttribute('aria-controls')));
+
+        function activateCourierTab(selectedTab) {
+            courierTabs.forEach((tab) => {
+                const isSelected = tab === selectedTab;
+                tab.setAttribute('aria-selected', String(isSelected));
+                tab.tabIndex = isSelected ? 0 : -1;
+            });
+            courierTabPanels.forEach((panel) => {
+                panel.hidden = panel.id !== selectedTab.getAttribute('aria-controls');
+            });
+            if (selectedTab.id === 'courier-orders-tab') {
+                courierMap.invalidateSize();
+            }
+        }
+
+        courierTabs.forEach((tab, index) => {
+            tab.addEventListener('click', () => activateCourierTab(tab));
+            tab.addEventListener('keydown', (event) => {
+                let nextIndex = index;
+                if (event.key === 'ArrowRight') {
+                    nextIndex = (index + 1) % courierTabs.length;
+                } else if (event.key === 'ArrowLeft') {
+                    nextIndex = (index - 1 + courierTabs.length) % courierTabs.length;
+                } else if (event.key === 'Home') {
+                    nextIndex = 0;
+                } else if (event.key === 'End') {
+                    nextIndex = courierTabs.length - 1;
+                } else {
+                    return;
+                }
+                event.preventDefault();
+                activateCourierTab(courierTabs[nextIndex]);
+                courierTabs[nextIndex].focus();
+            });
+        });
+
         const feupCoordinates = [41.1778, -8.5980];
         const sampleDestination = [41.1496, -8.6109];
         const courierMap = L.map('courier-map').setView(feupCoordinates, 14);
