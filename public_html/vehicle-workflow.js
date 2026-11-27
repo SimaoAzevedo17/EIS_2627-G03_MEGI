@@ -1,9 +1,9 @@
 (() => {
     const workflowKey = 'pandaexpress.vehicle-workflow';
     const defaultVehicles = [
-        { id: 'van-01', plate: 'AA-00-AA', type: 'Carrinha', model: 'Carrinha 01', inspection: null },
-        { id: 'van-02', plate: 'BB-11-BB', type: 'Carrinha', model: 'Carrinha 02', inspection: null },
-        { id: 'bike-01', plate: 'CC-22-CC', type: 'Motociclo', model: 'Motociclo 01', inspection: null }
+        { id: 'van-01', plate: 'AA-00-AA', type: 'Carrinha', model: 'Carrinha 01', maxWeightKg: 1000, maxVolumeM3: 8, inspection: null, assignedOrderId: null },
+        { id: 'van-02', plate: 'BB-11-BB', type: 'Carrinha', model: 'Carrinha 02', maxWeightKg: 750, maxVolumeM3: 6, inspection: null, assignedOrderId: null },
+        { id: 'bike-01', plate: 'CC-22-CC', type: 'Motociclo', model: 'Motociclo 01', maxWeightKg: 20, maxVolumeM3: 0.1, inspection: null, assignedOrderId: null }
     ];
     const courierVehiclesList = document.getElementById('courier-vehicles-list');
     const courierRequestsList = document.getElementById('courier-vehicle-requests');
@@ -12,7 +12,6 @@
     const newVehicleForm = document.getElementById('new-vehicle-form');
     const inspectionForm = document.getElementById('inspection-update-form');
     const changeForm = document.getElementById('vehicle-change-form');
-    const activeVehicleSelect = document.getElementById('active-vehicle');
     const maxDocumentSize = 1024 * 1024;
     let state = { vehicles: defaultVehicles, requests: [] };
     let storageReady = true;
@@ -26,9 +25,17 @@
         return form.querySelector('.form-alert');
     }
 
+    function defaultCapacity(type) {
+        const vehicle = defaultVehicles.find((item) => item.type === type);
+        return vehicle
+            ? { maxWeightKg: vehicle.maxWeightKg, maxVolumeM3: vehicle.maxVolumeM3 }
+            : { maxWeightKg: 500, maxVolumeM3: 2 };
+    }
+
     function loadState() {
         const storedValue = localStorage.getItem(workflowKey);
         if (!storedValue) {
+            state = { vehicles: defaultVehicles, requests: [] };
             return;
         }
 
@@ -40,7 +47,18 @@
         const vehiclesById = new Map(defaultVehicles.map((vehicle) => [vehicle.id, vehicle]));
         storedState.vehicles.forEach((vehicle) => {
             if (vehicle && typeof vehicle.id === 'string') {
-                vehiclesById.set(vehicle.id, vehicle);
+                const fallback = defaultVehicles.find((item) => item.id === vehicle.id) || defaultCapacity(vehicle.type);
+                vehiclesById.set(vehicle.id, {
+                    ...fallback,
+                    ...vehicle,
+                    maxWeightKg: Number.isFinite(Number(vehicle.maxWeightKg))
+                        ? Number(vehicle.maxWeightKg)
+                        : fallback.maxWeightKg,
+                    maxVolumeM3: Number.isFinite(Number(vehicle.maxVolumeM3))
+                        ? Number(vehicle.maxVolumeM3)
+                        : fallback.maxVolumeM3,
+                    assignedOrderId: vehicle.assignedOrderId || null
+                });
             }
         });
         state = {
@@ -89,17 +107,6 @@
                 select.value = previousValue;
             }
         });
-
-        if (activeVehicleSelect) {
-            const previousValue = activeVehicleSelect.value;
-            activeVehicleSelect.replaceChildren();
-            state.vehicles.forEach((vehicle) => {
-                activeVehicleSelect.add(new Option(vehicleLabel(vehicle), vehicle.id));
-            });
-            if (state.vehicles.some((vehicle) => vehicle.id === previousValue)) {
-                activeVehicleSelect.value = previousValue;
-            }
-        }
     }
 
     function renderVehicles() {
@@ -111,7 +118,8 @@
             const row = document.createElement('tr');
             row.append(
                 createElement('td', vehicle.plate),
-                createElement('td', `${vehicle.type} — ${vehicle.model}`)
+                createElement('td', `${vehicle.type} — ${vehicle.model}`),
+                createElement('td', `${vehicle.maxWeightKg} kg / ${vehicle.maxVolumeM3} m³`)
             );
             const inspectionCell = document.createElement('td');
             if (vehicle.inspection) {
@@ -119,7 +127,12 @@
             } else {
                 inspectionCell.textContent = 'Sem documento aprovado';
             }
-            row.append(inspectionCell);
+            row.append(
+                inspectionCell,
+                createElement('td', vehicle.assignedOrderId
+                    ? `Atribuído à encomenda #${vehicle.assignedOrderId}`
+                    : 'Disponível')
+            );
             courierVehiclesList.append(row);
         });
     }
@@ -135,13 +148,16 @@
     }
 
     function requestDetails(request) {
+        const capacity = Number.isFinite(request.details.maxWeightKg) && Number.isFinite(request.details.maxVolumeM3)
+            ? ` — ${request.details.maxWeightKg} kg / ${request.details.maxVolumeM3} m³`
+            : '';
         if (request.kind === 'new-vehicle') {
-            return `${request.details.plate} — ${request.details.type} ${request.details.model}`;
+            return `${request.details.plate} — ${request.details.type} ${request.details.model}${capacity}`;
         }
         if (request.kind === 'inspection') {
             return `Inspeção atualizada para ${request.details.vehiclePlate}`;
         }
-        return `${request.details.vehiclePlate} → ${request.details.plate} — ${request.details.type} ${request.details.model}`;
+        return `${request.details.vehiclePlate} → ${request.details.plate} — ${request.details.type} ${request.details.model}${capacity}`;
     }
 
     function requestStatusLabel(status) {
@@ -226,6 +242,8 @@
         changeForm.elements.plate.value = vehicle.plate;
         changeForm.elements.type.value = vehicle.type;
         changeForm.elements.model.value = vehicle.model;
+        changeForm.elements.max_weight_kg.value = vehicle.maxWeightKg;
+        changeForm.elements.max_volume_m3.value = vehicle.maxVolumeM3;
     }
 
     function createRequest(kind, vehicleId, details, documentInfo) {
@@ -305,6 +323,63 @@
         return false;
     }
 
+    function getAssignableVehicles(weightKg, volumeM3) {
+        loadState();
+        return state.vehicles.filter((vehicle) => !vehicle.assignedOrderId
+                && Number.isFinite(vehicle.maxWeightKg)
+                && Number.isFinite(vehicle.maxVolumeM3)
+                && vehicle.maxWeightKg >= weightKg
+                && vehicle.maxVolumeM3 >= volumeM3)
+            .map((vehicle) => ({ ...vehicle }));
+    }
+
+    function getVehicle(vehicleId) {
+        loadState();
+        const vehicle = state.vehicles.find((item) => item.id === vehicleId);
+        return vehicle ? { ...vehicle } : null;
+    }
+
+    function assignVehicle(vehicleId, orderId, weightKg, volumeM3) {
+        loadState();
+        const vehicle = state.vehicles.find((item) => item.id === vehicleId);
+        if (!vehicle || vehicle.assignedOrderId) {
+            throw new Error('O veículo já não está disponível.');
+        }
+        if (vehicle.maxWeightKg < weightKg || vehicle.maxVolumeM3 < volumeM3) {
+            throw new Error('A capacidade do veículo não é suficiente para esta encomenda.');
+        }
+
+        const previousState = JSON.stringify(state);
+        vehicle.assignedOrderId = orderId;
+        try {
+            saveState();
+        } catch (error) {
+            state = JSON.parse(previousState);
+            throw new Error('Não foi possível atribuir o veículo neste navegador.');
+        }
+        render();
+        return { ...vehicle };
+    }
+
+    function releaseVehicle(vehicleId, orderId) {
+        loadState();
+        const vehicle = state.vehicles.find((item) => item.id === vehicleId);
+        if (!vehicle || vehicle.assignedOrderId !== orderId) {
+            return false;
+        }
+
+        const previousState = JSON.stringify(state);
+        vehicle.assignedOrderId = null;
+        try {
+            saveState();
+        } catch (error) {
+            state = JSON.parse(previousState);
+            throw new Error('Não foi possível libertar o veículo neste navegador.');
+        }
+        render();
+        return true;
+    }
+
     function reviewRequest(requestId, decision) {
         const request = state.requests.find((item) => item.id === requestId);
         if (!request || request.status !== 'pending') {
@@ -314,11 +389,19 @@
         const previousState = JSON.stringify(state);
         if (decision === 'approved') {
             if (request.kind === 'new-vehicle') {
+                const fallback = defaultCapacity(request.details.type);
                 state.vehicles.push({
                     id: request.id,
                     plate: request.details.plate,
                     type: request.details.type,
                     model: request.details.model,
+                    maxWeightKg: Number.isFinite(request.details.maxWeightKg)
+                        ? request.details.maxWeightKg
+                        : fallback.maxWeightKg,
+                    maxVolumeM3: Number.isFinite(request.details.maxVolumeM3)
+                        ? request.details.maxVolumeM3
+                        : fallback.maxVolumeM3,
+                    assignedOrderId: null,
                     inspection: request.document
                 });
             } else {
@@ -330,10 +413,20 @@
                 if (request.kind === 'inspection') {
                     vehicle.inspection = request.document;
                 } else {
+                    if (vehicle.assignedOrderId) {
+                        showMessage(staffAlert, 'Conclua ou cancele a encomenda antes de alterar este veículo.', 'error');
+                        return;
+                    }
                     Object.assign(vehicle, {
                         plate: request.details.plate,
                         type: request.details.type,
-                        model: request.details.model
+                        model: request.details.model,
+                        maxWeightKg: Number.isFinite(request.details.maxWeightKg)
+                            ? request.details.maxWeightKg
+                            : vehicle.maxWeightKg,
+                        maxVolumeM3: Number.isFinite(request.details.maxVolumeM3)
+                            ? request.details.maxVolumeM3
+                            : vehicle.maxVolumeM3
                     });
                 }
             }
@@ -373,6 +466,13 @@
         return;
     }
 
+    window.PandaExpressVehicles = {
+        getAssignableVehicles,
+        getVehicle,
+        assignVehicle,
+        releaseVehicle
+    };
+
     if (newVehicleForm) {
         newVehicleForm.addEventListener('submit', async (event) => {
             event.preventDefault();
@@ -384,7 +484,9 @@
             const details = {
                 plate: newVehicleForm.elements.plate.value.trim().toUpperCase(),
                 type: newVehicleForm.elements.type.value,
-                model: newVehicleForm.elements.model.value.trim()
+                model: newVehicleForm.elements.model.value.trim(),
+                maxWeightKg: Number(newVehicleForm.elements.max_weight_kg.value),
+                maxVolumeM3: Number(newVehicleForm.elements.max_volume_m3.value)
             };
             if (plateIsInUse(details.plate)) {
                 showMessage(alert, 'Já existe um veículo ou pedido com esta matrícula.', 'error');
@@ -444,7 +546,9 @@
                 vehiclePlate: vehicle.plate,
                 plate: changeForm.elements.plate.value.trim().toUpperCase(),
                 type: changeForm.elements.type.value,
-                model: changeForm.elements.model.value.trim()
+                model: changeForm.elements.model.value.trim(),
+                maxWeightKg: Number(changeForm.elements.max_weight_kg.value),
+                maxVolumeM3: Number(changeForm.elements.max_volume_m3.value)
             };
             if (plateIsInUse(details.plate, vehicle.id)) {
                 showMessage(alert, 'Já existe um veículo ou pedido com esta matrícula.', 'error');

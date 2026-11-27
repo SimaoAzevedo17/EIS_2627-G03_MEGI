@@ -75,7 +75,7 @@
             <div class="table-wrapper">
                 <table class="data-table">
                     <thead>
-                        <tr><th scope="col">Matrícula</th><th scope="col">Veículo</th><th scope="col">Inspeção</th></tr>
+                        <tr><th scope="col">Matrícula</th><th scope="col">Veículo</th><th scope="col">Capacidade (kg / m³)</th><th scope="col">Inspeção</th><th scope="col">Disponibilidade</th></tr>
                     </thead>
                     <tbody id="courier-vehicles-list"></tbody>
                 </table>
@@ -101,6 +101,14 @@
                     <div class="field field-full">
                         <label for="new-vehicle-model">Marca e modelo <span class="required-mark" aria-hidden="true">*</span></label>
                         <input id="new-vehicle-model" name="model" type="text" required>
+                    </div>
+                    <div class="field">
+                        <label for="new-vehicle-max-weight">Carga máxima (kg) <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input id="new-vehicle-max-weight" name="max_weight_kg" type="number" min="0.01" step="any" required>
+                    </div>
+                    <div class="field">
+                        <label for="new-vehicle-max-volume">Volume máximo (m³) <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input id="new-vehicle-max-volume" name="max_volume_m3" type="number" min="0.01" step="any" required>
                     </div>
                     <div class="field field-full">
                         <label for="new-vehicle-inspection">Documento de inspeção <span class="required-mark" aria-hidden="true">*</span></label>
@@ -154,6 +162,14 @@
                         <label for="change-vehicle-model">Marca e modelo propostos <span class="required-mark" aria-hidden="true">*</span></label>
                         <input id="change-vehicle-model" name="model" type="text" required>
                     </div>
+                    <div class="field">
+                        <label for="change-vehicle-max-weight">Carga máxima proposta (kg) <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input id="change-vehicle-max-weight" name="max_weight_kg" type="number" min="0.01" step="any" required>
+                    </div>
+                    <div class="field">
+                        <label for="change-vehicle-max-volume">Volume máximo proposto (m³) <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input id="change-vehicle-max-volume" name="max_volume_m3" type="number" min="0.01" step="any" required>
+                    </div>
                     <div class="field field-full">
                         <button class="primary-button" type="submit">Enviar alterações para aprovação</button>
                     </div>
@@ -164,17 +180,11 @@
             <div class="order-list" id="courier-vehicle-requests" aria-live="polite"></div>
         </section>
 
-        <section class="courier-section" aria-labelledby="vehicle-heading">
-            <h3 class="section-heading" id="vehicle-heading">Seleção do veículo ativo</h3>
-            <p class="section-description">Selecione um veículo registado para esta rota.</p>
-            <div class="field">
-                <label for="active-vehicle">Veículo ativo</label>
-                <select class="vehicle-select" id="active-vehicle" name="active_vehicle">
-                    <option value="van-01">Carrinha 01 — AA-00-AA</option>
-                    <option value="van-02">Carrinha 02 — BB-11-BB</option>
-                    <option value="bike-01">Motociclo 01 — CC-22-CC</option>
-                </select>
-            </div>
+        <section class="courier-section" aria-labelledby="available-orders-heading">
+            <h3 class="section-heading" id="available-orders-heading">Encomendas disponíveis</h3>
+            <p class="section-description">Aceite uma encomenda e escolha um veículo disponível que comporte o peso e o volume totais.</p>
+            <div class="form-alert" id="courier-order-alert" role="status" aria-live="polite"></div>
+            <div class="order-list" id="courier-available-orders" aria-live="polite"></div>
         </section>
 
         <section class="courier-section" aria-labelledby="courier-map-heading">
@@ -183,19 +193,14 @@
             <div class="map-container" id="courier-map" role="region" aria-label="Mapa OpenStreetMap com rota ilustrativa da FEUP"></div>
         </section>
 
-        <section class="courier-section" aria-labelledby="status-heading">
-            <h3 class="section-heading" id="status-heading">Estado e ações da encomenda</h3>
-            <p class="status-summary">Encomenda <strong>#CMS-1043</strong> — estado: <strong id="order-status" aria-live="polite">Iniciada</strong></p>
-            <div class="status-actions">
-                <button class="status-button status-button-primary" id="start-order" type="button">Iniciar entrega</button>
-                <button class="status-button status-button-primary" id="complete-order" type="button" hidden>Concluir entrega</button>
-                <button class="status-button status-button-danger" id="cancel-order" type="button" hidden>Cancelar encomenda</button>
-            </div>
+        <section class="courier-section" aria-labelledby="assigned-orders-heading">
+            <h3 class="section-heading" id="assigned-orders-heading">Encomendas atribuídas</h3>
+            <div class="order-list" id="courier-assigned-orders" aria-live="polite"></div>
         </section>
 
         <section class="courier-section" id="epod-section" aria-labelledby="epod-heading" hidden>
-            <h3 class="section-heading" id="epod-heading">Simulador de comprovativo de entrega</h3>
-            <p class="section-description">Para concluir, submeta uma assinatura digital ou uma fotografia da entrega.</p>
+            <h3 class="section-heading" id="epod-heading">Comprovativo da encomenda <span id="delivery-proof-order"></span></h3>
+            <p class="section-description">Para concluir esta encomenda, submeta uma assinatura digital ou uma fotografia da entrega.</p>
             <label class="field label" for="signature-canvas">Assinatura digital (opcional se anexar foto)</label>
             <canvas class="signature-canvas" id="signature-canvas" width="700" height="220"
                     tabindex="0" aria-label="Área para desenhar a assinatura">
@@ -246,6 +251,7 @@
             integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <script src="profile.js"></script>
     <script src="vehicle-workflow.js"></script>
+    <script src="order-workflow.js"></script>
     <script>
         const feupCoordinates = [41.1778, -8.5980];
         const sampleDestination = [41.1496, -8.6109];
@@ -258,44 +264,26 @@
         L.marker(feupCoordinates).addTo(courierMap).bindPopup('FEUP — origem de referência');
         L.polyline([feupCoordinates, sampleDestination], { color: '#174c3b', weight: 4 }).addTo(courierMap);
 
-        const orderStatus = document.getElementById('order-status');
-        const startOrderButton = document.getElementById('start-order');
-        const completeOrderButton = document.getElementById('complete-order');
-        const cancelOrderButton = document.getElementById('cancel-order');
         const epodSection = document.getElementById('epod-section');
+        const deliveryProofOrder = document.getElementById('delivery-proof-order');
         const epodFeedback = document.getElementById('epod-feedback');
         const signatureCanvas = document.getElementById('signature-canvas');
         const signatureContext = signatureCanvas.getContext('2d');
         const photoInput = document.getElementById('delivery-photo');
         let drawing = false;
         let hasSignature = false;
+        let proofOrderId = null;
 
-        startOrderButton.addEventListener('click', () => {
-            orderStatus.textContent = 'Em curso';
-            startOrderButton.hidden = true;
-            completeOrderButton.hidden = false;
-            cancelOrderButton.hidden = false;
-        });
-
-        completeOrderButton.addEventListener('click', () => {
-            orderStatus.textContent = 'A aguardar comprovativo de entrega';
-            completeOrderButton.disabled = true;
+        window.addEventListener('pandaexpress:proof-request', (event) => {
+            proofOrderId = event.detail;
+            deliveryProofOrder.textContent = `#${proofOrderId}`;
+            signatureContext.clearRect(0, 0, signatureCanvas.width, signatureCanvas.height);
+            photoInput.value = '';
+            hasSignature = false;
+            epodFeedback.textContent = '';
+            epodFeedback.removeAttribute('data-state');
             epodSection.hidden = false;
             signatureCanvas.focus();
-        });
-
-        cancelOrderButton.addEventListener('click', () => {
-            orderStatus.textContent = 'Cancelada';
-            completeOrderButton.hidden = true;
-            cancelOrderButton.hidden = true;
-            startOrderButton.hidden = true;
-            epodSection.hidden = true;
-
-            const returnedOrders = document.getElementById('returned-orders');
-            const row = document.createElement('tr');
-            row.innerHTML = '<td>#CMS-1043</td><td>Cancelada</td><td>Devolvida à lista de encomendas.</td>';
-            document.getElementById('returned-orders-body').prepend(row);
-            returnedOrders.hidden = false;
         });
 
         function getCanvasPoint(event) {
@@ -340,6 +328,8 @@
         document.getElementById('clear-signature').addEventListener('click', () => {
             signatureContext.clearRect(0, 0, signatureCanvas.width, signatureCanvas.height);
             hasSignature = false;
+            epodFeedback.textContent = '';
+            epodFeedback.removeAttribute('data-state');
         });
 
         photoInput.addEventListener('change', () => {
@@ -351,21 +341,30 @@
         });
 
         document.getElementById('submit-epod').addEventListener('click', () => {
+            if (!proofOrderId) {
+                epodFeedback.textContent = 'Selecione uma encomenda antes de submeter a prova.';
+                epodFeedback.dataset.state = 'error';
+                return;
+            }
             if (!hasSignature && photoInput.files.length === 0) {
                 epodFeedback.textContent = 'Desenhe uma assinatura ou selecione uma fotografia antes de concluir.';
                 epodFeedback.dataset.state = 'error';
                 return;
             }
 
-            orderStatus.textContent = 'Concluída';
+            try {
+                window.PandaExpressOrders.completeOrder(proofOrderId);
+            } catch (error) {
+                epodFeedback.textContent = error.message || 'Não foi possível concluir a encomenda.';
+                epodFeedback.dataset.state = 'error';
+                return;
+            }
+
             epodFeedback.textContent = 'Prova registada na demonstração; encomenda concluída.';
             epodFeedback.dataset.state = 'success';
             epodSection.hidden = true;
-            completeOrderButton.hidden = true;
-            cancelOrderButton.hidden = true;
-            const row = document.createElement('tr');
-            row.innerHTML = '<td>#CMS-1043</td><td>Porto (destino de demonstração)</td><td>21/10/2026</td><td class="order-status-completed">Concluída</td>';
-            document.getElementById('completed-orders-body').prepend(row);
+            deliveryProofOrder.textContent = '';
+            proofOrderId = null;
         });
     </script>
 </body>

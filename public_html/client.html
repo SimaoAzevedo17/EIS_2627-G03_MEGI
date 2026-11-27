@@ -117,7 +117,7 @@
 
         <section class="courier-section" aria-labelledby="active-orders-heading">
             <h3 class="section-heading" id="active-orders-heading">Encomendas ativas</h3>
-            <p class="section-description">As encomendas criadas nesta demonstração aparecem aqui.</p>
+            <p class="section-description">Acompanhe aqui as encomendas submetidas e o veículo atribuído após aceitação pelo courier.</p>
             <div class="order-list" id="active-orders" aria-live="polite">
                 <p id="no-active-orders">Ainda não existem encomendas criadas nesta página.</p>
             </div>
@@ -146,6 +146,7 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
             integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <script src="profile.js"></script>
+    <script src="order-workflow.js"></script>
     <script>
         const referenceCoordinates = [41.1778, -8.5980];
         const orderMap = L.map('order-map').setView(referenceCoordinates, 14);
@@ -160,10 +161,8 @@
         const orderForm = document.getElementById('order-form');
         const orderAlert = document.getElementById('order-alert');
         const productList = document.getElementById('product-list');
-        const activeOrders = document.getElementById('active-orders');
         const numericPattern = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
         let productCount = 0;
-        let orderCount = 1043;
 
         function addProduct() {
             const index = productCount++;
@@ -274,26 +273,32 @@
                 Number(orderForm.elements.dest_lat.value),
                 Number(orderForm.elements.dest_long.value)
             ];
-            updateMap(origin, destination);
-
-            const productSummary = Array.from(productList.querySelectorAll('.product-entry'), (entry) => {
+            const products = Array.from(productList.querySelectorAll('.product-entry'), (entry) => {
                 const values = Array.from(entry.querySelectorAll('input'), (input) => input.value.trim());
-                return `${values[0]} × ${values[4]}`;
-            }).join(', ');
+                return {
+                    description: values[0],
+                    category: values[1],
+                    weightKg: Number(values[2]),
+                    volumeM3: Number(values[3]),
+                    quantity: Number(values[4])
+                };
+            });
 
-            document.getElementById('no-active-orders')?.remove();
-            const orderCard = document.createElement('article');
-            orderCard.className = 'order-card';
-            const heading = document.createElement('h4');
-            heading.textContent = `#CMS-${orderCount++} — Iniciada`;
-            const products = document.createElement('p');
-            products.textContent = `Produtos: ${productSummary}`;
-            const route = document.createElement('p');
-            route.textContent = `Origem: ${origin.join(', ')} · Destino: ${destination.join(', ')}`;
-            orderCard.append(heading, products, route);
-            activeOrders.prepend(orderCard);
+            let createdOrder;
+            try {
+                createdOrder = window.PandaExpressOrders.createOrder({
+                    products,
+                    origin,
+                    destination
+                });
+            } catch (error) {
+                orderAlert.textContent = error.message || 'Não foi possível guardar a encomenda.';
+                orderAlert.dataset.state = 'error';
+                return;
+            }
 
-            orderAlert.textContent = 'Dados validados. A encomenda foi adicionada à lista de demonstração desta sessão.';
+            updateMap(origin, destination);
+            orderAlert.textContent = `Encomenda #${createdOrder.id} criada e aguarda aceitação por um courier.`;
             orderAlert.dataset.state = 'success';
         });
     </script>
