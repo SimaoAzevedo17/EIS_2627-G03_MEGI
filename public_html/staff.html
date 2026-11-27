@@ -26,7 +26,17 @@
             <p>Reveja os pedidos de adesão e os documentos dos veículos.</p>
         </div>
 
-        <section class="dashboard-panel" aria-labelledby="profile-heading">
+        <div class="dashboard-tabs" role="tablist" aria-label="Secções do painel da equipa">
+            <button class="dashboard-tab" id="staff-profile-tab" type="button" role="tab"
+                    aria-selected="false" aria-controls="staff-profile-panel" tabindex="-1">Dados pessoais</button>
+            <button class="dashboard-tab" id="staff-couriers-tab" type="button" role="tab"
+                    aria-selected="true" aria-controls="staff-couriers-panel">Estafetas</button>
+            <button class="dashboard-tab" id="staff-vehicles-tab" type="button" role="tab"
+                    aria-selected="false" aria-controls="staff-vehicles-panel" tabindex="-1">Veículos</button>
+        </div>
+
+        <section class="dashboard-panel dashboard-tab-panel" id="staff-profile-panel" role="tabpanel"
+                 aria-labelledby="staff-profile-tab" tabindex="0" hidden>
             <h3 class="section-heading" id="profile-heading">Os meus dados pessoais</h3>
             <p class="section-description">Consulte os seus dados e selecione Alterar para os editar.</p>
             <form class="dashboard-form profile-form" data-profile-form data-profile-role="staff" novalidate>
@@ -65,7 +75,8 @@
             </form>
         </section>
 
-        <div class="dashboard-grid">
+        <div class="dashboard-tab-panel" id="staff-couriers-panel" role="tabpanel"
+             aria-labelledby="staff-couriers-tab" tabindex="0">
             <section class="dashboard-panel" aria-labelledby="courier-approvals-heading">
                 <h3 class="section-heading" id="courier-approvals-heading">Pedidos de aprovação de estafetas</h3>
                 <p class="section-description">Pedidos de registo de estafetas por analisar.</p>
@@ -106,7 +117,10 @@
                     </table>
                 </div>
             </section>
+        </div>
 
+        <div class="dashboard-tab-panel" id="staff-vehicles-panel" role="tabpanel"
+             aria-labelledby="staff-vehicles-tab" tabindex="0" hidden>
             <section class="dashboard-panel" aria-labelledby="vehicle-approvals-heading">
                 <h3 class="section-heading" id="vehicle-approvals-heading">Pedidos de aprovação de veículos</h3>
                 <p class="section-description">Verifique os certificados antes de aprovar os veículos.</p>
@@ -184,6 +198,41 @@
             vehicleFilterResult.textContent = visibleCount === 1
                 ? '1 veículo apresentado.'
                 : `${visibleCount} veículos apresentados.`;
+        });
+
+        const staffTabs = Array.from(document.querySelectorAll('.dashboard-tab'));
+        const staffTabPanels = staffTabs.map((tab) => document.getElementById(tab.getAttribute('aria-controls')));
+
+        function activateStaffTab(selectedTab) {
+            staffTabs.forEach((tab) => {
+                const isSelected = tab === selectedTab;
+                tab.setAttribute('aria-selected', String(isSelected));
+                tab.tabIndex = isSelected ? 0 : -1;
+            });
+            staffTabPanels.forEach((panel) => {
+                panel.hidden = panel.id !== selectedTab.getAttribute('aria-controls');
+            });
+        }
+
+        staffTabs.forEach((tab, index) => {
+            tab.addEventListener('click', () => activateStaffTab(tab));
+            tab.addEventListener('keydown', (event) => {
+                let nextIndex = index;
+                if (event.key === 'ArrowRight') {
+                    nextIndex = (index + 1) % staffTabs.length;
+                } else if (event.key === 'ArrowLeft') {
+                    nextIndex = (index - 1 + staffTabs.length) % staffTabs.length;
+                } else if (event.key === 'Home') {
+                    nextIndex = 0;
+                } else if (event.key === 'End') {
+                    nextIndex = staffTabs.length - 1;
+                } else {
+                    return;
+                }
+                event.preventDefault();
+                activateStaffTab(staffTabs[nextIndex]);
+                staffTabs[nextIndex].focus();
+            });
         });
     </script>
 </body>

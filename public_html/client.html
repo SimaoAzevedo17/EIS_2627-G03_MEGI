@@ -28,7 +28,17 @@
             <p>Crie uma encomenda com um ou mais produtos e indique a origem e o destino.</p>
         </div>
 
-        <section class="dashboard-panel" aria-labelledby="profile-heading">
+        <div class="dashboard-tabs" role="tablist" aria-label="Secções da área de cliente">
+            <button class="dashboard-tab" id="client-profile-tab" type="button" role="tab"
+                    aria-selected="false" aria-controls="client-profile-panel" tabindex="-1">Dados pessoais</button>
+            <button class="dashboard-tab" id="client-order-tab" type="button" role="tab"
+                    aria-selected="true" aria-controls="client-order-panel">Nova encomenda</button>
+            <button class="dashboard-tab" id="client-orders-tab" type="button" role="tab"
+                    aria-selected="false" aria-controls="client-orders-panel" tabindex="-1">Encomendas</button>
+        </div>
+
+        <section class="dashboard-panel dashboard-tab-panel" id="client-profile-panel" role="tabpanel"
+                 aria-labelledby="client-profile-tab" tabindex="0" hidden>
             <h3 class="section-heading" id="profile-heading">Os meus dados pessoais</h3>
             <p class="section-description">Consulte os seus dados e selecione Alterar para os editar.</p>
             <form class="dashboard-form profile-form" data-profile-form data-profile-role="client" novalidate>
@@ -67,6 +77,8 @@
             </form>
         </section>
 
+        <div class="dashboard-tab-panel" id="client-order-panel" role="tabpanel"
+             aria-labelledby="client-order-tab" tabindex="0">
         <section class="dashboard-panel" aria-labelledby="submission-heading">
             <h3 class="section-heading" id="submission-heading">Criar uma encomenda</h3>
             <p class="section-description">Cada encomenda pode conter vários produtos. As coordenadas devem estar dentro dos limites GPS.</p>
@@ -114,7 +126,10 @@
             <p class="section-description">Introduza as coordenadas para posicionar os marcadores e visualizar o trajeto.</p>
             <div class="map-container" id="order-map" role="region" aria-label="Mapa OpenStreetMap da rota da encomenda"></div>
         </section>
+        </div>
 
+        <div class="dashboard-tab-panel" id="client-orders-panel" role="tabpanel"
+             aria-labelledby="client-orders-tab" tabindex="0" hidden>
         <section class="courier-section" aria-labelledby="active-orders-heading">
             <h3 class="section-heading" id="active-orders-heading">Encomendas ativas</h3>
             <p class="section-description">Acompanhe aqui as encomendas submetidas e o veículo atribuído após aceitação pelo courier.</p>
@@ -137,6 +152,7 @@
                 </table>
             </div>
         </section>
+        </div>
     </main>
 
     <footer class="site-footer">
@@ -300,6 +316,44 @@
             updateMap(origin, destination);
             orderAlert.textContent = `Encomenda #${createdOrder.id} criada e aguarda aceitação por um courier.`;
             orderAlert.dataset.state = 'success';
+        });
+
+        const clientTabs = Array.from(document.querySelectorAll('.dashboard-tab'));
+        const clientTabPanels = clientTabs.map((tab) => document.getElementById(tab.getAttribute('aria-controls')));
+
+        function activateClientTab(selectedTab) {
+            clientTabs.forEach((tab) => {
+                const isSelected = tab === selectedTab;
+                tab.setAttribute('aria-selected', String(isSelected));
+                tab.tabIndex = isSelected ? 0 : -1;
+            });
+            clientTabPanels.forEach((panel) => {
+                panel.hidden = panel.id !== selectedTab.getAttribute('aria-controls');
+            });
+            if (selectedTab.id === 'client-order-tab') {
+                orderMap.invalidateSize();
+            }
+        }
+
+        clientTabs.forEach((tab, index) => {
+            tab.addEventListener('click', () => activateClientTab(tab));
+            tab.addEventListener('keydown', (event) => {
+                let nextIndex = index;
+                if (event.key === 'ArrowRight') {
+                    nextIndex = (index + 1) % clientTabs.length;
+                } else if (event.key === 'ArrowLeft') {
+                    nextIndex = (index - 1 + clientTabs.length) % clientTabs.length;
+                } else if (event.key === 'Home') {
+                    nextIndex = 0;
+                } else if (event.key === 'End') {
+                    nextIndex = clientTabs.length - 1;
+                } else {
+                    return;
+                }
+                event.preventDefault();
+                activateClientTab(clientTabs[nextIndex]);
+                clientTabs[nextIndex].focus();
+            });
         });
     </script>
 </body>
