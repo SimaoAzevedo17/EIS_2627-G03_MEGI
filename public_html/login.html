@@ -151,6 +151,20 @@
                             </select>
                             <p class="field-error" id="register-role-error"></p>
                         </div>
+                        <div class="field field-full" id="courier-documents" hidden>
+                            <label for="register-driving-license">Carta de condução <span class="required-mark" aria-hidden="true">*</span></label>
+                            <input id="register-driving-license" name="driving_license" type="file"
+                                   accept="image/*,.pdf" data-conditional-required
+                                   aria-describedby="register-driving-license-error">
+                            <p class="field-error" id="register-driving-license-error"></p>
+                        </div>
+                        <div class="field field-full" id="courier-id-document" hidden>
+                            <label for="register-citizen-card">Cartão de Cidadão <span class="required-mark" aria-hidden="true">*</span></label>
+                            <input id="register-citizen-card" name="citizen_card" type="file"
+                                   accept="image/*,.pdf" data-conditional-required
+                                   aria-describedby="register-citizen-card-error">
+                            <p class="field-error" id="register-citizen-card-error"></p>
+                        </div>
                         <div class="field field-full">
                             <button class="primary-button" type="submit">Validar registo</button>
                         </div>
@@ -213,7 +227,7 @@
 
         document.querySelectorAll('form').forEach((form) => {
             const alert = form.querySelector('.form-alert');
-            const fields = Array.from(form.querySelectorAll('[required]'));
+            const fields = Array.from(form.querySelectorAll('[required], [data-conditional-required]'));
 
             function validateField(field) {
                 const error = document.getElementById(field.getAttribute('aria-describedby'));
@@ -235,6 +249,27 @@
                 error.textContent = message;
                 field.setAttribute('aria-invalid', String(Boolean(message)));
                 return !message;
+            }
+
+            if (form.id === 'register-form') {
+                const role = document.getElementById('register-role');
+                const courierDocumentFields = Array.from(form.querySelectorAll('[data-conditional-required]'));
+
+                function updateCourierDocuments() {
+                    const isCourier = role.value === 'courier';
+                    courierDocumentFields.forEach((field) => {
+                        field.closest('.field').hidden = !isCourier;
+                        field.required = isCourier;
+                        if (!isCourier) {
+                            field.value = '';
+                            field.setAttribute('aria-invalid', 'false');
+                            document.getElementById(field.getAttribute('aria-describedby')).textContent = '';
+                        }
+                    });
+                }
+
+                role.addEventListener('change', updateCourierDocuments);
+                updateCourierDocuments();
             }
 
             fields.forEach((field) => {
@@ -262,7 +297,7 @@
 
             form.addEventListener('submit', (event) => {
                 event.preventDefault();
-                const isValid = fields.map(validateField).every(Boolean);
+                const isValid = fields.filter((field) => field.required).map(validateField).every(Boolean);
 
                 if (!isValid) {
                     alert.textContent = 'Verifique os campos assinalados antes de continuar.';
