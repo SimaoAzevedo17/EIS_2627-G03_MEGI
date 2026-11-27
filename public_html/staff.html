@@ -26,6 +26,45 @@
             <p>Reveja os pedidos de adesão e os documentos dos veículos.</p>
         </div>
 
+        <section class="dashboard-panel" aria-labelledby="profile-heading">
+            <h3 class="section-heading" id="profile-heading">Os meus dados pessoais</h3>
+            <p class="section-description">Consulte os seus dados e selecione Alterar para os editar.</p>
+            <form class="dashboard-form profile-form" data-profile-form data-profile-role="staff" novalidate>
+                <div class="form-alert" data-profile-alert role="alert" aria-live="polite"></div>
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="profile-name">Nome <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input id="profile-name" name="name" type="text" autocomplete="name" required readonly
+                               aria-describedby="profile-name-error">
+                        <p class="field-error" id="profile-name-error"></p>
+                    </div>
+                    <div class="field">
+                        <label for="profile-email">Email <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input id="profile-email" name="email" type="email" autocomplete="email" required readonly
+                               aria-describedby="profile-email-error">
+                        <p class="field-error" id="profile-email-error"></p>
+                    </div>
+                    <div class="field">
+                        <label for="profile-phone">Telefone <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input id="profile-phone" name="phone" type="tel" inputmode="numeric" pattern="[0-9]{9}"
+                               autocomplete="tel" required readonly aria-describedby="profile-phone-error">
+                        <p class="field-error" id="profile-phone-error"></p>
+                    </div>
+                    <div class="field">
+                        <label for="profile-nif">NIF <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input id="profile-nif" name="nif" type="text" inputmode="numeric" pattern="[0-9]{9}" required readonly
+                               aria-describedby="profile-nif-error">
+                        <p class="field-error" id="profile-nif-error"></p>
+                    </div>
+                    <div class="field field-full profile-actions">
+                        <button class="primary-button" type="button" data-profile-edit>Alterar</button>
+                        <button class="primary-button" type="submit" data-profile-save hidden>Guardar</button>
+                        <button class="secondary-button" type="button" data-profile-cancel hidden>Cancelar</button>
+                    </div>
+                </div>
+            </form>
+        </section>
+
         <div class="dashboard-grid">
             <section class="dashboard-panel" aria-labelledby="courier-approvals-heading">
                 <h3 class="section-heading" id="courier-approvals-heading">Pedidos de aprovação de estafetas</h3>
@@ -119,6 +158,7 @@
     <footer class="site-footer">
         <p>&copy; 2026 PandaExpress · Entregas com espírito de Natal</p>
     </footer>
+    <script src="profile.js"></script>
     <script>
         const vehicleDocumentFilter = document.getElementById('vehicle-document-filter');
         const vehicleRows = Array.from(document.querySelectorAll('#vehicle-approvals-list tr'));

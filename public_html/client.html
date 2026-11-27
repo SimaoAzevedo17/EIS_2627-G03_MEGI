@@ -28,6 +28,45 @@
             <p>Crie uma encomenda com um ou mais produtos e indique a origem e o destino.</p>
         </div>
 
+        <section class="dashboard-panel" aria-labelledby="profile-heading">
+            <h3 class="section-heading" id="profile-heading">Os meus dados pessoais</h3>
+            <p class="section-description">Consulte os seus dados e selecione Alterar para os editar.</p>
+            <form class="dashboard-form profile-form" data-profile-form data-profile-role="client" novalidate>
+                <div class="form-alert" data-profile-alert role="alert" aria-live="polite"></div>
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="profile-name">Nome <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input id="profile-name" name="name" type="text" autocomplete="name" required readonly
+                               aria-describedby="profile-name-error">
+                        <p class="field-error" id="profile-name-error"></p>
+                    </div>
+                    <div class="field">
+                        <label for="profile-email">Email <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input id="profile-email" name="email" type="email" autocomplete="email" required readonly
+                               aria-describedby="profile-email-error">
+                        <p class="field-error" id="profile-email-error"></p>
+                    </div>
+                    <div class="field">
+                        <label for="profile-phone">Telefone <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input id="profile-phone" name="phone" type="tel" inputmode="numeric" pattern="[0-9]{9}"
+                               autocomplete="tel" required readonly aria-describedby="profile-phone-error">
+                        <p class="field-error" id="profile-phone-error"></p>
+                    </div>
+                    <div class="field">
+                        <label for="profile-nif">NIF <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input id="profile-nif" name="nif" type="text" inputmode="numeric" pattern="[0-9]{9}" required readonly
+                               aria-describedby="profile-nif-error">
+                        <p class="field-error" id="profile-nif-error"></p>
+                    </div>
+                    <div class="field field-full profile-actions">
+                        <button class="primary-button" type="button" data-profile-edit>Alterar</button>
+                        <button class="primary-button" type="submit" data-profile-save hidden>Guardar</button>
+                        <button class="secondary-button" type="button" data-profile-cancel hidden>Cancelar</button>
+                    </div>
+                </div>
+            </form>
+        </section>
+
         <section class="dashboard-panel" aria-labelledby="submission-heading">
             <h3 class="section-heading" id="submission-heading">Criar uma encomenda</h3>
             <p class="section-description">Cada encomenda pode conter vários produtos. As coordenadas devem estar dentro dos limites GPS.</p>
@@ -106,6 +145,7 @@
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
             integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script src="profile.js"></script>
     <script>
         const referenceCoordinates = [41.1778, -8.5980];
         const orderMap = L.map('order-map').setView(referenceCoordinates, 14);
