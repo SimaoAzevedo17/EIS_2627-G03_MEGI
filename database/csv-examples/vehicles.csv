@@ -1,0 +1,3 @@
+courier_username;type_name;license_plate;model;insurance_expiry_date;inspection_expiry_date;approval_status
+e_hugo;Carrinha;HH-12-HH;Peugeot Partner;2027-10-01;2027-06-30;approved
+e_hugo;Motociclo;HM-34-HM;Honda SH 125;2027-03-15;2027-03-15;pending

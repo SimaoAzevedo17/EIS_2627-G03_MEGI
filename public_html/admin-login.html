@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Acesso reservado à administração da PandaExpress.">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Administração | PandaExpress</title>
+    <link rel="stylesheet" href="style.css?v=5">
+</head>
+<body>
+    <header class="site-header">
+        <a class="brand" href="index.html" aria-label="PandaExpress, página inicial">
+            <img src="logo.svg" alt="">
+            <span><strong>PandaExpress</strong><small>ENTREGAS · LOGÍSTICA</small></span>
+        </a>
+        <nav class="site-nav" aria-label="Navegação principal">
+            <a href="index.html">Início</a>
+            <a href="login.html">Entrar</a>
+            <a href="team.html">Equipa</a>
+        </nav>
+    </header>
+
+    <main class="page-main">
+        <div class="intro">
+            <h2>Área de administração</h2>
+            <p>Acesso reservado ao administrador. Clientes, estafetas e staff entram pela página <a href="login.html">Entrar</a>.</p>
+        </div>
+
+        <section class="auth-card" aria-label="Acesso de administração">
+            <section class="form-panel" id="login-panel" aria-labelledby="admin-login-heading">
+                <h3 class="form-heading" id="admin-login-heading">Login do administrador</h3>
+                <form id="admin-login-form" novalidate>
+                    <div class="form-alert" id="login-alert" role="alert" aria-live="polite"></div>
+                    <div class="form-grid">
+                        <div class="field field-full">
+                            <label for="login-username">Username <span class="required-mark" aria-hidden="true">*</span></label>
+                            <input id="login-username" name="username" type="text" autocomplete="username"
+                                   required aria-describedby="login-username-error">
+                            <p class="field-error" id="login-username-error"></p>
+                        </div>
+                        <div class="field field-full">
+                            <label for="login-password">Password <span class="required-mark" aria-hidden="true">*</span></label>
+                            <div class="password-input">
+                                <input id="login-password" name="password" type="password" autocomplete="current-password"
+                                       required aria-describedby="login-password-error">
+                                <button class="password-toggle" type="button" aria-label="Mostrar password"
+                                        aria-controls="login-password">
+                                    <svg data-password-show-icon viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                                        <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path>
+                                        <circle cx="12" cy="12" r="3"></circle>
+                                    </svg>
+                                    <svg data-password-hide-icon viewBox="0 0 24 24" aria-hidden="true" focusable="false" hidden>
+                                        <path d="m3 3 18 18"></path>
+                                        <path d="M10.6 5.1A10.8 10.8 0 0 1 12 5c6.4 0 10 7 10 7a15.7 15.7 0 0 1-3.1 3.8M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7a10.8 10.8 0 0 0 4-.8"></path>
+                                        <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path>
+                                    </svg>
+                                </button>
+                            </div>
+                            <p class="field-error" id="login-password-error"></p>
+                        </div>
+                        <div class="field field-full">
+                            <button class="primary-button" type="submit">Entrar</button>
+                        </div>
+                    </div>
+                </form>
+            </section>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <p>&copy; 2026 PandaExpress · Entregas com espírito de Natal</p>
+    </footer>
+
+    <script src="js/api.js?v=5"></script>
+    <script>
+        // The administrator signs in through auth/admin-login (the public login refuses admin accounts).
+        document.querySelectorAll('.password-toggle').forEach((toggle) => {
+            const password = document.getElementById(toggle.getAttribute('aria-controls'));
+            const showIcon = toggle.querySelector('[data-password-show-icon]');
+            const hideIcon = toggle.querySelector('[data-password-hide-icon]');
+
+            password.type = 'password';
+            toggle.setAttribute('aria-label', 'Mostrar password');
+            showIcon.hidden = false;
+            hideIcon.hidden = true;
+
+            toggle.addEventListener('click', () => {
+                const isPasswordVisible = password.type === 'password';
+                password.type = isPasswordVisible ? 'text' : 'password';
+                toggle.setAttribute('aria-label', isPasswordVisible ? 'Ocultar password' : 'Mostrar password');
+                showIcon.hidden = isPasswordVisible;
+                hideIcon.hidden = !isPasswordVisible;
+            });
+        });
+
+        const form = document.getElementById('admin-login-form');
+        const alert = document.getElementById('login-alert');
+
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const username = form.elements.username.value.trim();
+            const password = form.elements.password.value;
+            if (!username || !password) {
+                UI.message(alert, 'Preencha o utilizador e a password.', 'error');
+                return;
+            }
+            try {
+                const result = await Api.post('auth/admin-login', { username, password });
+                window.location.href = result.redirect;
+            } catch (error) {
+                UI.message(alert, error.message, 'error');
+            }
+        });
+    </script>
+</body>
+</html>

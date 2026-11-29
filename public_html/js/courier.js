@@ -1,0 +1,492 @@
+/**
+ * Courier page (presentation tier).
+ *  - WP3: polls GET offers/current every 5 s and shows the 60 s proposal with a countdown
+ *  - WP2: selects several available orders and adds them to the route (capacity checked by the server)
+ *         and draws the multi-stop route with OSRM
+ *  - WP4: re-weighing of a parcel (POST orders/{id}/weigh)
+ *  - status changes: Initiated -> In Progress -> Completed (e-POD) / Cancelled (back to the list)
+ */
+const alertBox = document.getElementById('courier-order-alert');
+const routeSummary = document.getElementById('route-summary');
+const routeOrders = document.getElementById('route-orders');
+const availableList = document.getElementById('courier-available-orders');
+const poolTotal = document.getElementById('pool-total');
+const completedBody = document.getElementById('completed-orders-body');
+const vehiclesBody = document.getElementById('courier-vehicles-list');
+let activeRoute = null;
+let availableOrders = [];
+
+// ------------------------------------------------------------------ map
+const courierMap = PandaMap.create('courier-map');
+const routeLayer = L.featureGroup().addTo(courierMap);
+
+async function drawActiveRoute() {
+    routeLayer.clearLayers();
+    if (!activeRoute || activeRoute.stops.length === 0) {
+        L.marker(PandaMap.FEUP).addTo(routeLayer).bindPopup('FEUP — posição de referência');
+        courierMap.setView(PandaMap.FEUP, 13);
+        return;
+    }
+    const start = activeRoute.start.map(Number);
+    L.circleMarker(start, { radius: 8, color: '#1d2939' }).addTo(routeLayer).bindPopup('A minha posição (última entrega)');
+    const points = [start];
+    activeRoute.stops.forEach((stop, index) => {
+        const latLng = [stop.lat, stop.long];
+        const isPickup = stop.type === 'pickup';
+        PandaMap.numberedMarker(latLng, index + 1, isPickup ? '#1e8449' : '#c0392b')
+            .addTo(routeLayer)
+            .bindPopup(`${index + 1}. ${isPickup ? 'Recolha' : 'Entrega'} da encomenda #${stop.order_id}`);
+        points.push(latLng);
+    });
+    const info = await PandaMap.drawRoute(courierMap, routeLayer, points);
+    if (info) {
+        document.getElementById('route-map-info').textContent =
+            `${activeRoute.stops.length} paragens · ${UI.number(info.distanceKm, 1)} km · cerca de ${Math.round(info.durationMin)} min (OSRM).`;
+    }
+}
+
+// ------------------------------------------------------------------ vehicles
+function fillVehicleSelects(usableVehicles) {
+    document.querySelectorAll('[data-usable-vehicles]').forEach((select) => {
+        const previous = select.value;
+        select.replaceChildren();
+        if (usableVehicles.length === 0) {
+            select.add(new Option('Sem veículos aprovados e válidos', ''));
+        }
+        usableVehicles.forEach((v) => {
+            select.add(new Option(`${v.type_name} ${v.license_plate} (${UI.number(v.max_weight_kg)} kg / ${UI.number(v.max_volume_m3, 3)} m³)`, v.id));
+        });
+        // Explain why the box is locked (one active route = one vehicle).
+        let note = select.parentNode.querySelector('.vehicle-lock-note');
+        if (!note) {
+            note = UI.el('p', '', 'field-hint vehicle-lock-note');
+            select.after(note);
+        }
+        if (activeRoute) {
+            select.value = activeRoute.vehicle_id; // the route keeps its vehicle
+            select.disabled = true;
+            note.textContent = `Bloqueado: a sua rota ativa #${activeRoute.id} usa ${activeRoute.type_name} ${activeRoute.license_plate}. `
+                + 'As novas encomendas entram nessa rota. Para usar outro veículo, conclua ou cancele as encomendas da rota.';
+            note.hidden = false;
+        } else {
+            select.disabled = false;
+            note.hidden = true;
+            if (previous) {
+                select.value = previous;
+            }
+        }
+    });
+}
+
+async function loadVehicleTypes() {
+    const types = await Api.get('vehicle-types');
+    document.querySelectorAll('[data-vehicle-types]').forEach((select) => {
+        select.replaceChildren(new Option('Selecione o tipo', ''));
+        types.forEach((t) => select.add(new Option(`${t.type_name} (até ${UI.number(t.max_weight_kg)} kg / ${UI.number(t.max_volume_m3, 3)} m³)`, t.id)));
+    });
+}
+
+const approvalLabels = { pending: 'Pendente', approved: 'Aprovado', rejected: 'Rejeitado' };
+const docStateLabels = { ok: '', expiring: ' (expira em breve)', expired: ' (expirado)' };
+
+function docCell(date, state, path, label) {
+    const cell = UI.el('td');
+    cell.append(UI.el('span', `${UI.date(date)}${docStateLabels[state]}`, `doc-state-${state}`), ' ', UI.docLink(path, label));
+    return cell;
+}
+
+async function loadVehicles() {
+    const vehicles = await Api.get('vehicles');
+    vehiclesBody.replaceChildren();
+    const select = document.getElementById('documents-vehicle');
+    select.replaceChildren(new Option('Selecione um veículo', ''));
+    if (vehicles.length === 0) {
+        const row = UI.el('tr');
+        const cell = UI.el('td', 'Ainda não registou veículos.');
+        cell.colSpan = 6;
+        row.append(cell);
+        vehiclesBody.append(row);
+    }
+    vehicles.forEach((v) => {
+        const row = UI.el('tr');
+        row.append(
+            UI.el('td', v.license_plate),
+            UI.el('td', `${v.type_name} — ${v.model}`),
+            UI.el('td', `${UI.number(v.max_weight_kg)} kg / ${UI.number(v.max_volume_m3, 3)} m³`),
+            docCell(v.insurance_expiry_date, v.insurance_state, v.insurance_doc, 'doc.'),
+            docCell(v.inspection_expiry_date, v.inspection_state, v.inspection_doc, 'doc.'),
+            UI.el('td', approvalLabels[v.approval_status])
+        );
+        vehiclesBody.append(row);
+        const option = new Option(`${v.license_plate} — ${v.model}`, v.id);
+        option.dataset.insurance = v.insurance_expiry_date;
+        option.dataset.inspection = v.inspection_expiry_date;
+        select.add(option);
+    });
+}
+
+function setupVehicleForms() {
+    const newForm = document.getElementById('new-vehicle-form');
+    newForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const alert = newForm.querySelector('.form-alert');
+        if (!newForm.checkValidity()) {
+            UI.message(alert, 'Preencha todos os campos obrigatórios com valores válidos.', 'error');
+            newForm.reportValidity();
+            return;
+        }
+        try {
+            await Api.post('vehicles', new FormData(newForm));
+            newForm.reset();
+            UI.message(alert, 'Veículo enviado. Só poderá ser usado após aprovação do staff.', 'success');
+            loadVehicles();
+        } catch (error) {
+            UI.message(alert, error.message, 'error');
+        }
+    });
+
+    const docsForm = document.getElementById('documents-update-form');
+    docsForm.elements.vehicle_id.addEventListener('change', () => {
+        const option = docsForm.elements.vehicle_id.selectedOptions[0];
+        docsForm.elements.insurance_expiry_date.value = option.dataset.insurance || '';
+        docsForm.elements.inspection_expiry_date.value = option.dataset.inspection || '';
+    });
+    docsForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const alert = docsForm.querySelector('.form-alert');
+        if (!docsForm.checkValidity()) {
+            UI.message(alert, 'Preencha todos os campos obrigatórios.', 'error');
+            docsForm.reportValidity();
+            return;
+        }
+        try {
+            await Api.post(`vehicles/${docsForm.elements.vehicle_id.value}/documents`, new FormData(docsForm));
+            docsForm.reset();
+            UI.message(alert, 'Documentos enviados. O veículo fica pendente até nova aprovação do staff.', 'success');
+            loadVehicles();
+            loadRoute();
+        } catch (error) {
+            UI.message(alert, error.message, 'error');
+        }
+    });
+}
+
+// ------------------------------------------------------------------ active route (WP2 + WP4)
+async function orderAction(path, body, successText) {
+    try {
+        const result = await Api.post(path, body);
+        UI.message(alertBox, result.message || successText, result.rto ? 'error' : 'success');
+        await refreshOrders();
+    } catch (error) {
+        UI.message(alertBox, error.message, 'error');
+    }
+}
+
+function buildRouteOrderCard(order) {
+    const card = UI.el('article', null, 'order-card');
+    const title = UI.el('h4', `#${order.id} `);
+    const badge = UI.el('span', order.status_label, 'status-badge');
+    badge.dataset.status = order.status;
+    title.append(badge);
+    card.append(title);
+    card.append(UI.el('p', `Produtos: ${order.products.map((p) => `${p.description} × ${p.quantity}`).join(', ')}`));
+    card.append(UI.el('p', `Declarado: ${UI.number(order.total_weight_kg)} kg · ${UI.number(order.total_volume_m3, 3)} m³`
+        + (order.real_weight_kg ? ` · Pesado: ${UI.number(order.real_weight_kg)} kg` : '')));
+    card.append(UI.el('p', `Recolha: ${UI.number(order.origin_lat, 5)}, ${UI.number(order.origin_long, 5)} · Entrega: ${UI.number(order.dest_lat, 5)}, ${UI.number(order.dest_long, 5)}`));
+
+    if (order.status === 'rto_hold') {
+        card.append(UI.el('p', `PARE A ENTREGA — ${order.rto_reason} A aguardar pagamento do cliente (${UI.euro(order.rto_amount_due)}).`, 'rto-notice'));
+        return card;
+    }
+
+    const actions = UI.el('div', null, 'approval-actions');
+    if (order.status === 'initiated') {
+        actions.append(UI.button('Recolhida — iniciar entrega', 'approval-button approval-button-approve',
+            () => orderAction(`orders/${order.id}/start`, {}, 'Entrega iniciada.')));
+    } else if (order.status === 'in_progress') {
+        actions.append(UI.button('Concluir com e-POD', 'approval-button approval-button-approve', () => openProof(order.id)));
+    }
+    actions.append(UI.button('Cancelar (devolver à lista)', 'approval-button',
+        () => orderAction(`orders/${order.id}/release`, {}, 'Encomenda devolvida.')));
+    card.append(actions);
+
+    // WP4 re-weighing
+    const weighForm = UI.el('div', null, 'inline-form');
+    const label = UI.el('label', 'Peso real (kg)');
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.min = '0'; // arrows count from 0: 0.10, 0.20 ...
+    UI.twoDecimals(input); // arrows go 0.10, 0.20, 0.30 ... kg
+    input.id = `weigh-${order.id}`;
+    label.htmlFor = input.id;
+    const field = UI.el('div', null, 'field');
+    field.append(label, input);
+    weighForm.append(field, UI.button('Registar peso', 'secondary-button', () => {
+        if (!(Number(input.value) > 0)) {
+            UI.message(alertBox, 'Indique o peso real medido.', 'error');
+            input.focus();
+            return;
+        }
+        orderAction(`orders/${order.id}/weigh`, { real_weight_kg: Number(input.value) });
+    }));
+    card.append(weighForm);
+    return card;
+}
+
+async function loadRoute() {
+    const data = await Api.get('courier/route');
+    activeRoute = data.route;
+    fillVehicleSelects(data.vehicles);
+    routeOrders.replaceChildren();
+    if (!activeRoute) {
+        routeSummary.textContent = 'Sem rota ativa. Aceite uma proposta ou junte encomendas disponíveis.';
+    } else {
+        routeSummary.textContent = `Rota #${activeRoute.id} · ${activeRoute.type_name} ${activeRoute.license_plate} · `
+            + `Carga: ${UI.number(activeRoute.load.weight_kg)} / ${UI.number(activeRoute.max_weight_kg)} kg, `
+            + `${UI.number(activeRoute.load.volume_m3, 3)} / ${UI.number(activeRoute.max_volume_m3, 3)} m³`;
+        activeRoute.orders
+            .filter((o) => o.status !== 'completed')
+            .forEach((order) => routeOrders.append(buildRouteOrderCard(order)));
+    }
+    drawActiveRoute();
+}
+
+// ------------------------------------------------------------------ available orders (WP2 pooling)
+function updatePoolTotal() {
+    const selected = availableOrders.filter((o) => document.getElementById(`pool-${o.id}`)?.checked);
+    const weight = selected.reduce((sum, o) => sum + Number(o.total_weight_kg), 0);
+    const volume = selected.reduce((sum, o) => sum + Number(o.total_volume_m3), 0);
+    poolTotal.textContent = selected.length
+        ? `Selecionadas: ${selected.length} · ${UI.number(weight)} kg · ${UI.number(volume, 3)} m³`
+        : '';
+}
+
+async function loadAvailable() {
+    const checkedIds = Array.from(availableList.querySelectorAll('input:checked'), (c) => c.value);
+    availableOrders = await Api.get('courier/available-orders');
+    availableList.replaceChildren();
+    if (availableOrders.length === 0) {
+        availableList.append(UI.el('p', 'Não existem encomendas disponíveis neste momento.'));
+    }
+    availableOrders.forEach((order) => {
+        const card = UI.el('article', null, 'order-card pool-option');
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.id = `pool-${order.id}`;
+        checkbox.value = order.id;
+        checkbox.checked = checkedIds.includes(String(order.id)); // keep the selection on refresh
+        checkbox.addEventListener('change', updatePoolTotal);
+        const body = UI.el('div');
+        const label = UI.el('label', `#${order.id} — ${UI.number(order.total_weight_kg)} kg · ${UI.number(order.total_volume_m3, 3)} m³ · ${UI.number(order.distance_km)} km`);
+        label.htmlFor = checkbox.id;
+        const heading = UI.el('h4');
+        heading.append(label);
+        body.append(heading);
+        body.append(UI.el('p', `Produtos: ${order.products.map((p) => `${p.description} × ${p.quantity}`).join(', ')}`));
+        body.append(UI.el('p', `Recolha: ${UI.number(order.origin_lat, 5)}, ${UI.number(order.origin_long, 5)} · Entrega: ${UI.number(order.dest_lat, 5)}, ${UI.number(order.dest_long, 5)}`));
+        card.append(checkbox, body);
+        availableList.append(card);
+    });
+    updatePoolTotal();
+}
+
+document.getElementById('pool-submit').addEventListener('click', async () => {
+    const orderIds = Array.from(availableList.querySelectorAll('input[type="checkbox"]:checked'), (c) => Number(c.value));
+    if (orderIds.length === 0) {
+        UI.message(alertBox, 'Selecione pelo menos uma encomenda.', 'error');
+        return;
+    }
+    const vehicleId = Number(document.getElementById('pool-vehicle').value);
+    try {
+        await Api.post('courier/route/orders', { vehicle_id: vehicleId, order_ids: orderIds });
+        UI.message(alertBox, `${orderIds.length} encomenda(s) adicionada(s) à rota.`, 'success');
+        await refreshOrders();
+    } catch (error) {
+        UI.message(alertBox, error.message, 'error'); // e.g. capacity exceeded
+    }
+});
+
+// ------------------------------------------------------------------ history
+async function loadHistory() {
+    const orders = await Api.get('courier/history');
+    completedBody.replaceChildren();
+    orders.forEach((order) => {
+        const row = UI.el('tr');
+        row.append(
+            UI.el('td', `#${order.id}`),
+            UI.el('td', `${UI.number(order.dest_lat, 4)}, ${UI.number(order.dest_long, 4)}`),
+            UI.el('td', UI.date(order.completed_at)),
+            UI.el('td', 'Concluída', 'order-status-completed')
+        );
+        completedBody.append(row);
+    });
+}
+
+async function refreshOrders() {
+    try {
+        await Promise.all([loadRoute(), loadAvailable(), loadHistory()]);
+    } catch (error) {
+        UI.message(alertBox, error.message, 'error');
+    }
+}
+
+// ------------------------------------------------------------------ WP3 offers (60 s window)
+const offerSection = document.getElementById('offer-section');
+const offerCountdown = document.getElementById('offer-countdown');
+const offerDetails = document.getElementById('offer-details');
+let currentOffer = null;
+let offerDeadline = 0;
+
+function showOffer(offer) {
+    if (!offer) {
+        currentOffer = null;
+        offerSection.hidden = true;
+        return;
+    }
+    if (!currentOffer || currentOffer.id !== offer.id) {
+        offerDeadline = Date.now() + offer.seconds_left * 1000;
+    }
+    currentOffer = offer;
+    offerDetails.replaceChildren(
+        UI.el('p', `Encomenda #${offer.order_id} · ${UI.number(offer.total_weight_kg)} kg · ${UI.number(offer.total_volume_m3, 3)} m³`),
+        UI.el('p', `Está a ${UI.number(offer.distance_to_pickup_km)} km da recolha · percurso de ${UI.number(offer.distance_km)} km · ${UI.euro(offer.price)}`)
+    );
+    offerSection.hidden = false;
+}
+
+async function pollOffer() {
+    try {
+        const data = await Api.get('offers/current');
+        showOffer(data.offer);
+    } catch (error) {
+        // ignore temporary network errors; next poll tries again
+    }
+}
+
+setInterval(() => {
+    if (!currentOffer) {
+        return;
+    }
+    const seconds = Math.max(0, Math.round((offerDeadline - Date.now()) / 1000));
+    offerCountdown.textContent = `${seconds} s`;
+    if (seconds === 0) {
+        showOffer(null);
+        UI.message(alertBox, 'A proposta expirou e foi enviada ao próximo estafeta.', 'error');
+    }
+}, 1000);
+
+document.getElementById('offer-accept').addEventListener('click', async () => {
+    try {
+        await Api.post(`offers/${currentOffer.id}/accept`, { vehicle_id: Number(document.getElementById('offer-vehicle').value) });
+        UI.message(alertBox, `Proposta aceite: encomenda #${currentOffer.order_id} adicionada à rota.`, 'success');
+        showOffer(null);
+        await refreshOrders();
+    } catch (error) {
+        UI.message(alertBox, error.message, 'error');
+    }
+});
+
+document.getElementById('offer-decline').addEventListener('click', async () => {
+    try {
+        await Api.post(`offers/${currentOffer.id}/decline`);
+        UI.message(alertBox, 'Proposta recusada.', 'success');
+        showOffer(null);
+    } catch (error) {
+        UI.message(alertBox, error.message, 'error');
+    }
+});
+
+// ------------------------------------------------------------------ e-POD (signature canvas from Sprint 1)
+const epodSection = document.getElementById('epod-section');
+const deliveryProofOrder = document.getElementById('delivery-proof-order');
+const epodFeedback = document.getElementById('epod-feedback');
+const signatureCanvas = document.getElementById('signature-canvas');
+const signatureContext = signatureCanvas.getContext('2d');
+const photoInput = document.getElementById('delivery-photo');
+let drawing = false;
+let hasSignature = false;
+let proofOrderId = null;
+
+function openProof(orderId) {
+    proofOrderId = orderId;
+    deliveryProofOrder.textContent = `#${orderId}`;
+    signatureContext.clearRect(0, 0, signatureCanvas.width, signatureCanvas.height);
+    photoInput.value = '';
+    hasSignature = false;
+    UI.message(epodFeedback, '');
+    epodSection.hidden = false;
+    epodSection.scrollIntoView({ behavior: 'smooth' });
+    signatureCanvas.focus();
+}
+
+function getCanvasPoint(event) {
+    const bounds = signatureCanvas.getBoundingClientRect();
+    return {
+        x: (event.clientX - bounds.left) * signatureCanvas.width / bounds.width,
+        y: (event.clientY - bounds.top) * signatureCanvas.height / bounds.height
+    };
+}
+
+signatureCanvas.addEventListener('pointerdown', (event) => {
+    drawing = true;
+    hasSignature = true;
+    signatureCanvas.setPointerCapture(event.pointerId);
+    const point = getCanvasPoint(event);
+    signatureContext.beginPath();
+    signatureContext.moveTo(point.x, point.y);
+});
+signatureCanvas.addEventListener('pointermove', (event) => {
+    if (!drawing) {
+        return;
+    }
+    const point = getCanvasPoint(event);
+    signatureContext.lineTo(point.x, point.y);
+    signatureContext.strokeStyle = '#1d2939';
+    signatureContext.lineWidth = 2;
+    signatureContext.lineCap = 'round';
+    signatureContext.stroke();
+});
+signatureCanvas.addEventListener('pointerup', () => { drawing = false; });
+signatureCanvas.addEventListener('pointercancel', () => { drawing = false; });
+
+document.getElementById('clear-signature').addEventListener('click', () => {
+    signatureContext.clearRect(0, 0, signatureCanvas.width, signatureCanvas.height);
+    hasSignature = false;
+});
+
+document.getElementById('submit-epod').addEventListener('click', async () => {
+    if (!hasSignature && photoInput.files.length === 0) {
+        UI.message(epodFeedback, 'Desenhe uma assinatura ou selecione uma fotografia antes de concluir.', 'error');
+        return;
+    }
+    const data = new FormData();
+    if (hasSignature) {
+        data.append('signature', signatureCanvas.toDataURL('image/png'));
+    }
+    if (photoInput.files.length > 0) {
+        data.append('photo', photoInput.files[0]);
+    }
+    try {
+        await Api.post(`orders/${proofOrderId}/complete`, data);
+        epodSection.hidden = true;
+        UI.message(alertBox, `Encomenda #${proofOrderId} entregue e concluída.`, 'success');
+        proofOrderId = null;
+        await refreshOrders();
+    } catch (error) {
+        UI.message(epodFeedback, error.message, 'error');
+    }
+});
+
+// ------------------------------------------------------------------ start
+UI.tabs('.courier-tab', (tab) => {
+    if (tab.id === 'courier-orders-tab') {
+        courierMap.invalidateSize();
+    }
+});
+setupVehicleForms();
+loadVehicleTypes();
+loadVehicles();
+refreshOrders();
+pollOffer();
+setInterval(pollOffer, 5000);
+setInterval(loadAvailable, 15000);

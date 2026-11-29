@@ -1,0 +1,4 @@
+username;password;email;name;phone;nif;role;account_status
+c_gabriela;panda2026;gabriela@example.pt;Gabriela Pinto;920000011;200000011;client;active
+e_hugo;panda2026;hugo@pandaexpress.pt;Hugo Reis;930000012;200000012;courier;active
+s_ines;panda2026;ines@pandaexpress.pt;Inês Moreira;910000013;200000013;staff;pending

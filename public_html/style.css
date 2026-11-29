@@ -376,7 +376,7 @@ main,
 }
 
 .home-metrics .kpi-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .home-steps-intro h2 {
@@ -1686,4 +1686,141 @@ select:focus-visible,
     .remove-product {
         margin-top: 1.3rem;
     }
+}
+
+/* ===================== Sprint 2 additions ===================== */
+.route-stop-icon span {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    color: #fff;
+    font-weight: 700;
+    font-size: 0.85rem;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.quote-box {
+    margin-top: 1rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid #d6e4dc;
+    border-radius: 12px;
+    background: #f5faf7;
+}
+
+.quote-box dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.35rem 1.25rem;
+    margin: 0 0 1rem;
+}
+
+.quote-box dt {
+    font-weight: 600;
+}
+
+.quote-total {
+    font-size: 1.3rem;
+    font-weight: 700;
+}
+
+.status-badge {
+    display: inline-block;
+    padding: 0.15rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    background: #e7efe9;
+    color: #174c3b;
+}
+
+.status-badge[data-status="awaiting_payment"],
+.status-badge[data-status="rto_hold"] {
+    background: #fdecea;
+    color: #a12a1d;
+}
+
+.status-badge[data-status="completed"] {
+    background: #dff3e6;
+}
+
+.rto-notice {
+    padding: 0.75rem 1rem;
+    border-left: 4px solid #c0392b;
+    background: #fdf2f1;
+    border-radius: 6px;
+}
+
+.offer-card {
+    border: 2px solid #c0392b;
+}
+
+.offer-countdown {
+    font-size: 2rem;
+    font-weight: 700;
+    color: #c0392b;
+}
+
+.pool-option {
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-start;
+}
+
+.pool-option input {
+    margin-top: 0.35rem;
+    width: 1.1rem;
+    height: 1.1rem;
+}
+
+.doc-state-expired {
+    color: #a12a1d;
+    font-weight: 700;
+}
+
+.doc-state-expiring {
+    color: #b9770e;
+    font-weight: 700;
+}
+
+.inline-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: end;
+    margin-top: 0.75rem;
+}
+
+.inline-form .field {
+    margin: 0;
+}
+
+.inline-form input {
+    max-width: 10rem;
+}
+
+.inline-form select {
+    min-width: 20rem;
+    max-width: 100%;
+}
+
+.inline-form .primary-button,
+.inline-form .secondary-button {
+    width: auto;
+    margin: 0;
+}
+
+.admin-panel-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.vehicle-lock-note {
+    margin: 0.35rem 0 0;
+    max-width: 34rem;
+    font-size: 0.85rem;
+    color: #6b5a2e;
 }

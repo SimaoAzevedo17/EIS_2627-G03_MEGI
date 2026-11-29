@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Inicie sessão ou crie uma conta na PandaExpress.">
     <title>Login e Registo | PandaExpress</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
     <header class="site-header">
@@ -36,7 +36,7 @@
 
             <section class="form-panel" id="login-panel" role="tabpanel" aria-labelledby="login-tab">
                 <h3 class="form-heading">Bem-vindo de volta</h3>
-                <p class="form-description">Este protótipo não tem autenticação ligada: escolha um perfil para abrir a respetiva página de demonstração.</p>
+                <p class="form-description">Introduza as suas credenciais. A página aberta depende do seu perfil.</p>
                 <form id="login-form" novalidate>
                     <div class="form-alert" id="login-alert" role="alert" aria-live="polite"></div>
                     <div class="form-grid">
@@ -67,17 +67,7 @@
                             <p class="field-error" id="login-password-error"></p>
                         </div>
                         <div class="field field-full">
-                            <label for="login-role">Perfil de demonstração <span class="required-mark" aria-hidden="true">*</span></label>
-                            <select id="login-role" name="role" required aria-describedby="login-role-error">
-                                <option value="">Selecione um perfil</option>
-                                <option value="client.html">Client</option>
-                                <option value="courier.html">Courier</option>
-                                <option value="staff.html">Staff</option>
-                            </select>
-                            <p class="field-error" id="login-role-error"></p>
-                        </div>
-                        <div class="field field-full">
-                            <button class="primary-button" type="submit">Abrir demonstração</button>
+                            <button class="primary-button" type="submit">Entrar</button>
                         </div>
                     </div>
                 </form>
@@ -85,7 +75,7 @@
 
             <section class="form-panel" id="register-panel" role="tabpanel" aria-labelledby="register-tab" hidden>
                 <h3 class="form-heading">Criar conta</h3>
-                <p class="form-description">Preencha os dados do utilizador definidos no modelo conceptual.</p>
+                <p class="form-description">Clientes ficam ativos de imediato. Estafetas aguardam aprovação do staff e staff aguarda aprovação do administrador.</p>
                 <form id="register-form" novalidate>
                     <div class="form-alert" id="register-alert" role="alert" aria-live="polite"></div>
                     <div class="form-grid">
@@ -164,7 +154,7 @@
                             <p class="field-error" id="register-citizen-card-error"></p>
                         </div>
                         <div class="field field-full">
-                            <button class="primary-button" type="submit">Validar registo</button>
+                            <button class="primary-button" type="submit">Criar conta</button>
                         </div>
                     </div>
                 </form>
@@ -176,7 +166,32 @@
         <p>&copy; 2026 PandaExpress · Entregas com espírito de Natal</p>
     </footer>
 
+    <script src="js/api.js?v=5"></script>
     <script>
+        // Sprint 2: the forms now call the PHP API (auth/login and auth/register).
+        async function login(form, alert) {
+            try {
+                const result = await Api.post('auth/login', {
+                    username: form.elements.username.value.trim(),
+                    password: form.elements.password.value
+                });
+                window.location.href = result.redirect;
+            } catch (error) {
+                UI.message(alert, error.message, 'error');
+            }
+        }
+
+        async function register(form, alert) {
+            try {
+                // FormData sends the text fields and the documents (multipart/form-data).
+                const result = await Api.post('auth/register', new FormData(form));
+                UI.message(alert, result.message, 'success');
+                form.reset();
+            } catch (error) {
+                UI.message(alert, error.message, 'error');
+            }
+        }
+
         const tabs = document.querySelectorAll('[role="tab"]');
         const panels = document.querySelectorAll('[role="tabpanel"]');
 
@@ -305,12 +320,10 @@
                 }
 
                 if (form.id === 'login-form') {
-                    window.location.href = document.getElementById('login-role').value;
-                    return;
+                    login(form, alert);
+                } else {
+                    register(form, alert);
                 }
-
-                alert.textContent = 'Dados validados. O registo só ficará disponível quando o serviço estiver ligado.';
-                alert.dataset.state = 'success';
             });
         });
     </script>

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Registe encomendas, indique a origem e o destino e consulte o percurso no mapa com a PandaExpress.">
     <title>PandaExpress | Entregas simples e organizadas</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
     <header class="site-header">
@@ -86,24 +86,16 @@
             <div class="home-metrics-intro">
                 <p class="section-kicker">PandaExpress em números</p>
                 <h2 id="home-metrics-heading">Entregas que fazem a diferença.</h2>
-                <p>Indicadores ilustrativos para demonstração; não representam dados em tempo real.</p>
+                <p>Dados em tempo real, calculados a partir da base de dados.</p>
             </div>
-            <div class="kpi-grid">
+            <div class="kpi-grid" id="public-stats" aria-live="polite">
                 <article class="kpi-card">
-                    <p class="kpi-label">Encomendas entregues</p>
-                    <p class="kpi-value">12.480</p>
-                </article>
-                <article class="kpi-card">
-                    <p class="kpi-label">Entregas dentro do prazo</p>
-                    <p class="kpi-value">96%</p>
-                </article>
-                <article class="kpi-card">
-                    <p class="kpi-label">Satisfação dos clientes</p>
-                    <p class="kpi-value">4,9/5</p>
+                    <p class="kpi-label">Rotas realizadas hoje</p>
+                    <p class="kpi-value" id="stat-routes-today">—</p>
                 </article>
                 <article class="kpi-card">
                     <p class="kpi-label">Estafetas na nossa rede</p>
-                    <p class="kpi-value">120</p>
+                    <p class="kpi-value" id="stat-couriers">—</p>
                 </article>
             </div>
         </section>
@@ -165,7 +157,23 @@
     <footer class="site-footer">
         <p>&copy; 2026 PandaExpress · Entregas com espírito de Natal</p>
     </footer>
+    <script src="js/api.js?v=5"></script>
     <script>
+        // Public statistics (no login): routes today, couriers and vehicles by type.
+        Api.get('stats/public').then((stats) => {
+            document.getElementById('stat-routes-today').textContent = stats.routes_today;
+            document.getElementById('stat-couriers').textContent = stats.active_couriers;
+            const grid = document.getElementById('public-stats');
+            stats.vehicles_by_type.forEach((type) => {
+                const card = UI.el('article', null, 'kpi-card');
+                card.append(UI.el('p', `Veículos: ${type.type_name}`, 'kpi-label'), UI.el('p', type.total, 'kpi-value'));
+                grid.append(card);
+            });
+        }).catch(() => {
+            document.getElementById('stat-routes-today').textContent = 'n/d';
+            document.getElementById('stat-couriers').textContent = 'n/d';
+        });
+
         const loginLink = document.querySelector('.hero-actions .primary-button');
         const heroArt = document.querySelector('.hero-art');
         let transitionStarted = false;
