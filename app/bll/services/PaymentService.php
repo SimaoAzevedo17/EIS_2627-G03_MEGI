@@ -10,7 +10,8 @@
  *     (or to api/index.php/payments/return?id=<gateway id> if the redirect URL is set in its dashboard)
  *  4. confirm()   asks MockGateway for the real result and, if paid,
  *                 - purpose "order": order becomes "pending" (now visible to couriers) + dispatch (WP3)
- *                 - purpose "rto":   order leaves the RTO hold (WP4)
+ *                 - purpose "rto":   order leaves the RTO hold (WP4); the client's choice (rto_outcome)
+ *                                    says if it is then delivered or returned to origin
  */
 class PaymentService
 {
@@ -24,7 +25,7 @@ class PaymentService
     }
 
     /** Returns ['checkout_url' => ..., 'mode' => 'mockgateway'|'simulated']. */
-    public function start(int $orderId, int $clientId, string $purpose): array
+    public function start(int $orderId, int $clientId, string $purpose, ?string $rtoOutcome = null): array
     {
         $order = $this->orders->findById($orderId);
         if ($order === null || (int) $order['client_id'] !== $clientId) {
@@ -35,6 +36,10 @@ class PaymentService
         }
         if ($purpose === 'rto' && $order['status'] !== 'rto_hold') {
             throw new ApiException('Esta encomenda não tem valores em falta.', 409);
+        }
+        if ($purpose === 'rto') {
+            // WP4: "released from RTO hold and completed or returned" - the client chooses.
+            $this->orders->setRtoOutcome($orderId, Validator::oneOf($rtoOutcome ?? 'deliver', ['deliver', 'return'], 'Opção'));
         }
         $amount = $purpose === 'order' ? (float) $order['price'] : (float) $order['rto_amount_due'];
         $paymentId = $this->payments->insert($orderId, $purpose, $amount);
@@ -60,8 +65,13 @@ class PaymentService
         ];
     }
 
-    /** Called when the browser comes back from the gateway. Returns true when paid. */
-    public function confirm(int $paymentId, int $clientId, array $query): bool
+    /**
+     * Called when the browser comes back from the gateway.
+     * Returns 'ok' (paid and applied), 'failed' (not paid) or 'rejected' (paid at the gateway, but the
+     * order no longer needs it: already paid by another payment, or cancelled). A rejected payment is
+     * never applied to the order and does not count as revenue (WP1: one payment per order).
+     */
+    public function confirm(int $paymentId, int $clientId, array $query): string
     {
         $payment = $this->payments->findById($paymentId);
         if ($payment === null) {
@@ -72,31 +82,45 @@ class PaymentService
             throw new ApiException('Este pagamento não lhe pertence.', 403);
         }
         if ($payment['status'] === 'paid') {
-            return true; // page refreshed: already applied
+            return 'ok'; // page refreshed: already applied
+        }
+        if ($payment['status'] === 'rejected') {
+            return 'rejected';
         }
 
         $paid = $this->gatewaySaysPaid((string) $payment['gateway_ref'], $query);
         if (!$paid) {
             $this->payments->markFailed($paymentId);
-            return false;
+            return 'failed';
         }
 
-        Database::transaction(function () use ($payment, $paymentId) {
-            if (!$this->payments->markPaid($paymentId)) {
-                return; // another request already applied it
-            }
+        $result = Database::transaction(function () use ($payment, $paymentId) {
             $orderId = (int) $payment['order_id'];
+            $order = $this->orders->findByIdForUpdate($orderId); // locked: two payments can't both apply
+            $expected = $payment['purpose'] === 'order' ? 'awaiting_payment' : 'rto_hold';
+            if ($order === null || $order['status'] !== $expected) {
+                $this->payments->markRejected($paymentId);
+                return 'rejected';
+            }
+            if (!$this->payments->markPaid($paymentId)) {
+                return 'ok'; // another request already applied it
+            }
             if ($payment['purpose'] === 'order') {
                 $this->orders->markPaid($orderId);
             } else {
-                $this->orders->releaseRtoHold($orderId, (float) $payment['amount']);
+                $this->orders->releaseRtoHold($orderId);
             }
+            return 'ok';
         });
 
-        if ($payment['purpose'] === 'order') {
+        if ($result === 'ok' && $payment['purpose'] === 'order') {
             (new DispatchService())->dispatchOrder((int) $payment['order_id']); // WP3
         }
-        return true;
+        if ($result === 'ok' && $payment['purpose'] === 'rto') {
+            // WP2/WP4: a parcel that no longer fits the vehicle leaves the route and is dispatched again
+            (new RouteService())->removeIfOverCapacity((int) $payment['order_id']);
+        }
+        return $result;
     }
 
     private function gatewaySaysPaid(string $gatewayRef, array $query): bool

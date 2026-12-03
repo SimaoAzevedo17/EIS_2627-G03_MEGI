@@ -46,10 +46,14 @@ class DispatchOfferDAO extends BaseDAO
         $this->execute('UPDATE dispatch_offer SET status = ? WHERE id = ?', [$status, $id]);
     }
 
-    /** Couriers who already received (and did not take) this order. */
-    public function courierIdsAlreadyAsked(int $orderId): array
+    /** Couriers who received (and did not take) this order in the last $seconds seconds. */
+    public function courierIdsAskedRecently(int $orderId, int $seconds): array
     {
-        $rows = $this->fetchAll('SELECT DISTINCT courier_id FROM dispatch_offer WHERE order_id = ?', [$orderId]);
+        $rows = $this->fetchAll(
+            'SELECT DISTINCT courier_id FROM dispatch_offer
+             WHERE order_id = ? AND offered_at > DATE_SUB(NOW(), INTERVAL ? SECOND)',
+            [$orderId, $seconds]
+        );
         return array_map('intval', array_column($rows, 'courier_id'));
     }
 

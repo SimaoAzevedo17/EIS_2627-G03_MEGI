@@ -69,8 +69,8 @@ route          (id PK, courier_id FK user, vehicle_id FK vehicle,
 orders         (id PK, client_id FK user, route_id FK route NULL,
                 origin_lat, origin_long, dest_lat, dest_long, distance_km,
                 total_weight_kg, total_volume_m3, real_weight_kg NULL,
-                price, rto_amount_due NULL, rto_reason NULL,
-                status ENUM(awaiting_payment,pending,initiated,in_progress,rto_hold,completed,cancelled),
+                price, rto_new_price NULL, rto_amount_due NULL, rto_reason NULL, rto_outcome ENUM(deliver,return) NULL,
+                status ENUM(awaiting_payment,pending,initiated,in_progress,rto_hold,completed,returned,cancelled),
                 attempt, epod_signature NULL, epod_photo NULL,
                 created_at, paid_at, initiated_at, completed_at)
 product        (id PK, order_id FK orders, description, category, weight_kg, volume_m3, quantity, created_at)
@@ -108,7 +108,7 @@ awaiting_payment --pay OK--> pending --courier accepts offer / picks it--> initi
 
 **WP2 Route pooling.** Courier picks an approved vehicle and ticks several available orders → `POST /routes {vehicle_id, order_ids[]}`. `RouteService` runs inside a transaction with `SELECT … FOR UPDATE`, sums weight and volume of the selected orders (plus any orders already on the courier's active route) and rejects if they exceed `vehicle_type.max_weight_kg / max_volume_m3`. Accepting a dispatch offer uses the same method. The map calls OSRM with all stops (pickups in order, then drop-offs, nearest-neighbour ordering) and draws the polyline plus numbered markers.
 
-**WP4 Re-weighing / RTO.** While `initiated` or `in_progress`, the courier can submit real weight (`POST /orders/{id}/weigh`). If it exceeds the declared weight the service recomputes the price; `rto_amount_due = (new price − price paid) + distance_km × rate_km` (the distance adjustment from the spec), status → `rto_hold` with a reason text. The courier sees "parar entrega", the client sees the explanation and a "Pagar diferença" button that reuses the WP1 payment flow (`purpose = rto`). When paid, the order goes back to its previous status and continues.
+**WP4 Re-weighing / RTO.** While `initiated` or `in_progress`, the courier can submit real weight (`POST /orders/{id}/weigh`). If it exceeds the declared weight the service recomputes the price; `rto_amount_due = (new price − price paid) + distance_km × rate_km` (the distance adjustment from the spec), status → `rto_hold` with a reason text. The courier sees "parar entrega", the client sees the explanation and pays with the WP1 payment flow (`purpose = rto`), choosing "entregar" or "devolver à origem" (spec: *"completed or returned"*). When paid, the order goes back to its previous status and `price` becomes the recalculated freight price (the distance adjustment stays only in the payment). The courier then finishes with the e-POD: status `completed`, or `returned` if the client chose the return. Re-weighing compares with the last measured weight, so the same parcel is not held twice for the same weight, and the distance adjustment (RTO) is charged only on the first hold; the weigh form is hidden once the parcel is weighed.
 
 **Admin dashboard.** `GET /stats/admin` returns orders by status, active couriers, vehicles by type, revenue by month, average delivery time (created→completed), RTO rate. Rendered into the existing KPI cards and charts. Admin also approves staff and edits pricing.
 

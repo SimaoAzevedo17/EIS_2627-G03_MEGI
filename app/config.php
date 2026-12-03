@@ -28,6 +28,8 @@ define('MOCKGATEWAY_OFFLINE', false);
 
 // --- Dispatch (WP3) ---
 define('OFFER_SECONDS', 60);
+// If every eligible courier declined/ignored an order, offer it to them again after this time.
+define('REOFFER_SECONDS', 300);
 // Default courier position when he has not delivered anything yet (FEUP).
 define('DEFAULT_LAT', 41.1778);
 define('DEFAULT_LONG', -8.5980);

@@ -3,12 +3,16 @@
  * BLL - CSV import (seed data) and export.
  * Files use ";" as separator (Excel PT default); "," is also accepted on import.
  *
- * Import formats (first line = header with these names):
+ * Import and export use the same formats (first line = header with these names):
  *   users:    username;password;email;name;phone;nif;role;account_status
+ *             (the export writes "password_hash" instead of "password": passwords are only stored encrypted;
+ *              the import accepts either column)
+ *   staff:    same as users (role is always staff)
  *   vehicles: courier_username;type_name;license_plate;model;insurance_expiry_date;inspection_expiry_date;approval_status
- *   orders:   client_username;origin_lat;origin_long;dest_lat;dest_long;description;category;weight_kg;volume_m3;quantity;paid
+ *   orders:   order_ref;client_username;origin_lat;origin_long;dest_lat;dest_long;description;category;weight_kg;volume_m3;quantity;paid
+ *             one line per product; lines with the same order_ref are one order (order_ref is optional)
  *
- * Each row is saved on its own. Rows with errors are skipped and reported.
+ * Each row (or order) is saved on its own. Rows with errors are skipped and reported.
  */
 class CsvService
 {
@@ -17,17 +21,18 @@ class CsvService
     public function export(string $entity): array
     {
         Validator::oneOf($entity, self::ENTITIES, 'Entidade');
+        // Same columns as the import, so an exported file can be imported again.
         return match ($entity) {
-            'users'    => (new UserDAO())->listAll(),
-            'staff'    => (new UserDAO())->listByRole('staff'),
+            'users'    => (new UserDAO())->listForExport(),
+            'staff'    => (new UserDAO())->listForExport('staff'),
             'vehicles' => array_map(fn ($v) => [
-                'id' => $v['id'], 'courier' => $v['courier_name'], 'type_name' => $v['type_name'],
+                'courier_username' => $v['courier_username'], 'type_name' => $v['type_name'],
                 'license_plate' => $v['license_plate'], 'model' => $v['model'],
                 'insurance_expiry_date' => $v['insurance_expiry_date'],
                 'inspection_expiry_date' => $v['inspection_expiry_date'],
-                'approval_status' => $v['approval_status'], 'created_at' => $v['created_at'],
+                'approval_status' => $v['approval_status'],
             ], (new VehicleDAO())->listAll()),
-            'orders'   => (new OrderDAO())->listAll(),
+            'orders'   => (new OrderDAO())->listForExport(),
         };
     }
 
@@ -40,13 +45,16 @@ class CsvService
         $rows = $this->readCsv($file['tmp_name']);
         $imported = 0;
         $errors = [];
-        foreach ($rows as $index => $row) {
-            $line = $index + 2; // +1 header, +1 because humans count from 1
+        // Orders: lines with the same order_ref become one order with several products.
+        $items = $entity === 'orders' ? $this->groupOrderLines($rows) : array_map(fn ($row) => [$row], $rows);
+        foreach ($items as $index => $group) {
+            $line = $index + 2; // +1 header, +1 because humans count from 1 (first line of the group)
+            $row = $group[0];
             try {
                 Database::transaction(fn () => match ($entity) {
                     'users', 'staff' => $this->importUser($row, $entity === 'staff' ? 'staff' : null),
                     'vehicles'       => $this->importVehicle($row),
-                    'orders'         => $this->importOrder($row),
+                    'orders'         => $this->importOrder($group),
                 });
                 $imported++;
             } catch (ApiException $e) {
@@ -56,6 +64,22 @@ class CsvService
             }
         }
         return ['imported' => $imported, 'errors' => $errors];
+    }
+
+    /** Groups order lines by order_ref (keeps the index of the first line, for error messages). */
+    private function groupOrderLines(array $rows): array
+    {
+        $groups = [];
+        $firstIndex = [];
+        foreach ($rows as $index => $row) {
+            $ref = trim((string) ($row['order_ref'] ?? ''));
+            $key = $ref === '' ? 'line' . $index : 'ref' . $ref;
+            if (!isset($firstIndex[$key])) {
+                $firstIndex[$key] = $index;
+            }
+            $groups[$firstIndex[$key]][] = $row;
+        }
+        return $groups;
     }
 
     /** Returns the rows as ['column name' => value]. */
@@ -93,14 +117,23 @@ class CsvService
             'role'     => $role,
             'account_status' => Validator::oneOf($row['account_status'] ?? 'active', ['pending', 'active', 'rejected'], 'account_status'),
         ];
-        $password = $row['password'] ?? '';
-        if (strlen($password) < 8) {
-            throw new ApiException('password com menos de 8 caracteres.');
-        }
         if ($users->usernameOrEmailTaken($user['username'], $user['email'])) {
             throw new ApiException("utilizador ou email já existe ({$user['username']}).");
         }
-        $user['password_hash'] = password_hash($password, PASSWORD_DEFAULT);
+        $hash = $row['password_hash'] ?? '';
+        if (($row['password'] ?? '') === '' && $hash !== '') {
+            // File exported by this application: the password is already encrypted (bcrypt).
+            if (password_get_info($hash)['algoName'] === 'unknown') {
+                throw new ApiException('password_hash inválido.');
+            }
+            $user['password_hash'] = $hash;
+        } else {
+            $password = $row['password'] ?? '';
+            if (strlen($password) < 8) {
+                throw new ApiException('palavra-passe com menos de 8 caracteres.');
+            }
+            $user['password_hash'] = password_hash($password, PASSWORD_DEFAULT);
+        }
         $users->insert($user);
     }
 
@@ -130,18 +163,20 @@ class CsvService
         ]);
     }
 
-    private function importOrder(array $row): void
+    /** $lines = the CSV lines of one order (one per product); the order fields come from the first line. */
+    private function importOrder(array $lines): void
     {
+        $row = $lines[0];
         $client = (new UserDAO())->findByUsername($row['client_username'] ?? '');
         if ($client === null || $client['role'] !== 'client') {
             throw new ApiException('client_username não é um cliente.');
         }
         $orderData = $row;
-        $orderData['products'] = [[
-            'description' => $row['description'] ?? '', 'category' => $row['category'] ?? '',
-            'weight_kg' => $row['weight_kg'] ?? null, 'volume_m3' => $row['volume_m3'] ?? null,
-            'quantity' => $row['quantity'] ?? 1,
-        ]];
+        $orderData['products'] = array_map(fn ($line) => [
+            'description' => $line['description'] ?? '', 'category' => $line['category'] ?? '',
+            'weight_kg' => $line['weight_kg'] ?? null, 'volume_m3' => $line['volume_m3'] ?? null,
+            'quantity' => ($line['quantity'] ?? '') === '' ? 1 : $line['quantity'],
+        ], $lines);
         $orderId = (new OrderService())->createInsideTransaction((int) $client['id'], $orderData);
 
         if (strtolower($row['paid'] ?? '') === 'yes' || ($row['paid'] ?? '') === '1') {

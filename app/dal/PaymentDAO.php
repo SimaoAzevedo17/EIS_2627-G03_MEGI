@@ -27,6 +27,12 @@ class PaymentDAO extends BaseDAO
         return $this->execute("UPDATE payment SET status = 'paid', paid_at = NOW() WHERE id = ? AND status = 'created'", [$id]) === 1;
     }
 
+    /** Paid at the gateway but not applied: the order was already paid or was cancelled meanwhile. */
+    public function markRejected(int $id): void
+    {
+        $this->execute("UPDATE payment SET status = 'rejected', paid_at = NOW() WHERE id = ? AND status = 'created'", [$id]);
+    }
+
     public function markFailed(int $id): void
     {
         $this->execute("UPDATE payment SET status = 'failed' WHERE id = ? AND status = 'created'", [$id]);

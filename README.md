@@ -1,10 +1,10 @@
 # PandaExpress – Courier Management System (EIS 2026/27 · G03 · M.EGI)
 
 Group Members:
-  Bárbara Fernandes Faria
-  Denise da Conceição Baptista
-  Simão Pedro Freitas Azevedo
-  José Diogo Simões Torres Cardoso de Almeida
+  Bárbara Fernandes Faria;
+  Denise da Conceição Baptista;
+  Simão Pedro Freitas Azevedo;
+  José Diogo Simões Torres Cardoso de Almeida;
 
 Sprint 2: dynamic web application with MySQL + object-oriented PHP in a 3-tier architecture.
 
@@ -88,27 +88,35 @@ every page checks the role with `Auth::requirePageRole()`; the admin can only si
 | Pricing formula + admin rates | `PricingService`, `OsrmService`, `SettingsDAO` |
 | WP1 MockGateway payment | `MockGatewayClient`, `PaymentService`, `PaymentController` (offline fallback: `MOCKGATEWAY_OFFLINE` in config) |
 | WP2 route pooling + capacity | `RouteService::addOrders`, `RouteDAO::currentLoad`, map in `js/map.js` + `js/courier.js` |
-| WP3 nearest courier, 60 s offer | `DispatchService`, `DispatchOfferDAO`, polling in `js/courier.js` |
-| WP4 re-weighing / RTO | `RtoService::weigh`, `OrderDAO::putOnRtoHold`, `PaymentService::confirm` (purpose `rto`) |
+| WP3 nearest courier, 60 s offer | `DispatchService`, `DispatchOfferDAO`, polling in `js/courier.js` (offers respect the capacity left on the courier's active route; a courier is asked again after `REOFFER_SECONDS`, 300 s) |
+| WP4 re-weighing / RTO | `RtoService::weigh`, `OrderDAO::putOnRtoHold`, `PaymentService::confirm` (purpose `rto`), `RouteService::complete` (status `returned`), `RouteService::removeIfOverCapacity` |
 | Admin dashboard | `StatsService::adminStats`, `js/admin.js` |
-| CSV import/export | `CsvService`, `CsvController` |
+| CSV import/export | `CsvService`, `CsvController` (the export uses the same format as the import: users with `password_hash`, orders one line per product grouped by `order_ref`) |
 
 ## 5. Demo script for the presentation
 
 1. Home page: live stats (routes today, couriers, vehicles by type).
 2. Login `c_ana` → *Nova encomenda* → click the map twice (origin, destination) → add a product → *Calcular preço*
    (shows the formula step by step) → *Criar encomenda e pagar* → MockGateway → approve → back with "Pagamento confirmado".
-3. Login `e_carlos` in another browser / private window → the 60 s proposal appears (nearest courier) → choose vehicle → *Aceitar*.
-4. Tick two available orders → *Juntar selecionadas à rota* (try with `e_diana` and her bicycle to show the capacity error).
+3. Log in as the nearest courier (`e_carlos`, `e_diana` or `e_eduardo`, depending on where each one is) in another browser / private window
+   → the 60 s proposal appears → choose vehicle → *Aceitar*.
+4. Tick the available orders → *Juntar selecionadas à rota*. The list only shows orders that are not being offered to another
+   courier at that moment, so it may show fewer orders than expected. To show the capacity error, use `e_diana` and her bicycle
+   (15 kg / 0.08 m³) and select orders above that limit (e.g. the three seed orders 16, 17 and 18 together exceed the volume).
+   When her page opens she only sees order 16, because 17 and 18 are being offered to the other couriers; they appear in
+   her list after about 2 minutes, once those offers expire (60 s each).
    The map shows numbered stops and the OSRM road route.
 5. *Recolhida — iniciar entrega* → type a real weight higher than declared → *Registar peso* → order goes to RTO hold.
-6. As `c_ana` → *Encomendas* → reason shown → *Pagar diferença* → the courier can continue → *Concluir com e-POD* (sign).
+6. As `c_ana` → *Encomendas* → reason shown → *Pagar X € e entregar* (or *Pagar X € e devolver à origem*) → the courier can continue
+   → *Concluir com e-POD* (sign). With the return option the order ends as "Devolvida à origem (RTO)".
+   `c_ana` already has order 21 on RTO hold (courier `e_eduardo`), so this step can be shown without weighing first.
 7. Login `s_sofia` → approve `e_fabio` and his motorbike; see the expired-insurance alert.
 8. Show that `admin` is refused on `login.html`, then open `admin-login.html` and log in as `admin` → KPIs and charts, change the pricing, approve `s_tiago`, export/import CSV (`database/csv-examples`).
 
 ## 6. Notes
 
-* **MockGateway (WP1) setup** – needed once per machine, otherwise the app uses the local simulated checkout:
+* **MockGateway (WP1) setup** – the group's slug and API key are already in `app/config.php`, so nothing needs to be done.
+  Only if the key changes or stops working (otherwise the app uses the local simulated checkout):
   1. Create a free account at <https://mockgateway.com/register> and confirm the email.
   2. In the dashboard create a gateway (Stripe template). Copy its **slug** and, in the *Integration* tab, the **API key** (`sk_test_...`).
   3. Paste them in `app/config.php` (`MOCKGATEWAY_SLUG`, `MOCKGATEWAY_KEY`).
@@ -125,4 +133,9 @@ every page checks the role with `Auth::requirePageRole()`; the admin can only si
 * **OSRM**: the public server is used for the distance in the price (PHP) and to draw the route (JavaScript).
   Without internet the distance falls back to straight line × 1.3 and the map draws a dashed straight line.
 * Dispatch expiry runs when a courier page polls (every 5 s), so no cron job is needed.
-* WP5 (delivery code) is not implemented: it is only required for teams of 5.
+* **Business rules added in the review**:
+  - an order can only be cancelled while it is waiting for payment (no cancel after paying);
+  - a courier can only release an order before pickup (status `initiated`);
+  - after an RTO payment, if the route no longer fits the vehicle, the order is removed from the route and offered again;
+  - rejected or pending accounts lose access immediately, even with an open session;
+  - the e-POD photo must be an image; vehicle documents cannot have an expiry date in the past.

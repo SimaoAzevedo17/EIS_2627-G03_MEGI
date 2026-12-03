@@ -49,7 +49,7 @@ class RouteService
                 if ($this->offers->hasOpenOfferForOtherCourier($orderId, $courierId)) {
                     throw new ApiException("A encomenda #$orderId está a ser proposta a outro estafeta.", 409);
                 }
-                $totalWeight += (float) $order['total_weight_kg'];
+                $totalWeight += (float) ($order['real_weight_kg'] ?? $order['total_weight_kg']); // real weight if already weighed
                 $totalVolume += (float) $order['total_volume_m3'];
             }
 
@@ -94,6 +94,7 @@ class RouteService
         $route['load'] = $this->routes->currentLoad((int) $route['id']);
         $route['start'] = (new DispatchService())->courierPosition($courierId);
         $route['stops'] = $this->planStops($route['start'], $route['orders']);
+        $route['capacity_problem'] = $this->capacityProblem((int) $route['id']); // shown to the courier
         return $route;
     }
 
@@ -101,12 +102,20 @@ class RouteService
      * Orders the stops with the "nearest neighbour" rule:
      * from where we are, always go to the closest stop we are allowed to visit.
      * A drop-off is only allowed after its pick-up.
+     * WP4: if the client chose to have the parcel returned after an RTO, its drop-off is the origin
+     * (type "return"); if it was not picked up yet, that is its only stop.
      */
     private function planStops(array $start, array $orders): array
     {
         $available = [];
         $waitingDropOff = [];
         foreach ($orders as $o) {
+            if (($o['rto_outcome'] ?? null) === 'return') {
+                if (in_array($o['status'], ['initiated', 'in_progress'], true)) {
+                    $available[] = ['type' => 'return', 'order_id' => (int) $o['id'], 'lat' => (float) $o['origin_lat'], 'long' => (float) $o['origin_long']];
+                }
+                continue;
+            }
             $drop = ['type' => 'dropoff', 'order_id' => (int) $o['id'], 'lat' => (float) $o['dest_lat'], 'long' => (float) $o['dest_long']];
             if ($o['status'] === 'initiated') {
                 $available[] = ['type' => 'pickup', 'order_id' => (int) $o['id'], 'lat' => (float) $o['origin_lat'], 'long' => (float) $o['origin_long']];
@@ -152,25 +161,31 @@ class RouteService
     {
         $order = $this->getCourierOrder($orderId, $courierId);
         if ($order['status'] !== 'initiated') {
-            throw new ApiException('Só pode iniciar encomendas no estado "Initiated".', 409);
+            throw new ApiException('Só pode iniciar encomendas no estado "Aceite".', 409);
         }
         $this->orders->setStatus($orderId, 'in_progress');
     }
 
-    /** Courier cancels: the order returns to the list of available orders (attempt + 1). */
+    /**
+     * Courier cancels: the order returns to the list of available orders (attempt + 1).
+     * Only before pickup ("Aceite"): once picked up the parcel is in the courier's vehicle.
+     */
     public function release(int $orderId, int $courierId): void
     {
         $order = $this->getCourierOrder($orderId, $courierId);
-        if (!in_array($order['status'], ['initiated', 'in_progress'], true)) {
-            throw new ApiException('Esta encomenda não pode ser cancelada agora.', 409);
+        if ($order['status'] !== 'initiated') {
+            throw new ApiException('Só pode devolver à lista encomendas que ainda não foram recolhidas.', 409);
         }
         $this->orders->releaseFromRoute($orderId);
         $this->closeRouteIfFinished((int) $order['route_id']);
         (new DispatchService())->dispatchOrder($orderId);
     }
 
-    /** In Progress -> Completed with the electronic proof of delivery (signature or photo). */
-    public function complete(int $orderId, int $courierId, ?string $signatureDataUrl, ?array $photo): void
+    /**
+     * In Progress -> Completed with the electronic proof of delivery (signature or photo).
+     * WP4: if the client chose to have it returned after an RTO, it ends as Returned (proof given at the origin).
+     */
+    public function complete(int $orderId, int $courierId, ?string $signatureDataUrl, ?array $photo): string
     {
         $order = $this->getCourierOrder($orderId, $courierId);
         if ($order['status'] === 'rto_hold') {
@@ -183,9 +198,45 @@ class RouteService
             throw new ApiException('O e-POD é obrigatório: assinatura ou fotografia.', 422);
         }
         $signaturePath = empty($signatureDataUrl) ? null : FileStorage::saveSignature($signatureDataUrl);
-        $photoPath = $photo === null ? null : FileStorage::saveUpload($photo, 'epod');
-        $this->orders->complete($orderId, $signaturePath, $photoPath);
+        $photoPath = $photo === null ? null : FileStorage::saveUpload($photo, 'epod', true);
+        $finalStatus = ($order['rto_outcome'] ?? null) === 'return' ? 'returned' : 'completed';
+        $this->orders->complete($orderId, $signaturePath, $photoPath, $finalStatus);
         $this->closeRouteIfFinished((int) $order['route_id']);
+        return $finalStatus;
+    }
+
+    /**
+     * WP2 capacity after WP4 re-weighing: would the route's load (real weights) exceed its vehicle?
+     * Returns null when it fits, or a short explanation.
+     */
+    public function capacityProblem(int $routeId): ?string
+    {
+        $route = $this->routes->findById($routeId);
+        $load = $this->routes->currentLoad($routeId);
+        if ($route === null
+            || ((float) $load['weight_kg'] <= (float) $route['max_weight_kg'] && (float) $load['volume_m3'] <= (float) $route['max_volume_m3'])) {
+            return null;
+        }
+        return sprintf('A carga da rota (%.2f kg / %.3f m³) excede a capacidade do veículo %s (%.2f kg / %.3f m³).',
+            $load['weight_kg'], $load['volume_m3'], $route['license_plate'], $route['max_weight_kg'], $route['max_volume_m3']);
+    }
+
+    /**
+     * After the RTO is paid: if the parcel was not picked up yet ("Aceite"), the client wants it delivered
+     * and it does not fit the vehicle, it leaves the route and goes back to the dispatch queue (WP3),
+     * which only offers it to couriers whose vehicle can carry the real weight.
+     */
+    public function removeIfOverCapacity(int $orderId): void
+    {
+        $order = $this->orders->findById($orderId);
+        if ($order === null || $order['status'] !== 'initiated' || $order['route_id'] === null
+            || ($order['rto_outcome'] ?? 'deliver') !== 'deliver'
+            || $this->capacityProblem((int) $order['route_id']) === null) {
+            return;
+        }
+        $this->orders->releaseFromRoute($orderId);
+        $this->closeRouteIfFinished((int) $order['route_id']);
+        (new DispatchService())->dispatchOrder($orderId);
     }
 
     /** When no order is left to deliver, the route is closed. */
@@ -194,7 +245,7 @@ class RouteService
         if ($this->routes->countOpenOrders($routeId) > 0) {
             return;
         }
-        $delivered = count(array_filter($this->orders->listByRoute($routeId), fn ($o) => $o['status'] === 'completed'));
+        $delivered = count(array_filter($this->orders->listByRoute($routeId), fn ($o) => in_array($o['status'], ['completed', 'returned'], true)));
         $this->routes->close($routeId, $delivered > 0 ? 'completed' : 'cancelled');
     }
 
@@ -205,6 +256,9 @@ class RouteService
 
     public function availableOrders(int $courierId): array
     {
+        // WP3 first: hand out the queued offers, so the list never shows orders that are
+        // about to be proposed to another courier.
+        (new DispatchService())->processQueue();
         $orderService = new OrderService();
         return array_map([$orderService, 'decorate'], $this->orders->listAvailableForCourier($courierId));
     }

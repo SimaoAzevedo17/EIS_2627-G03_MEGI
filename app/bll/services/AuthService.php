@@ -21,11 +21,11 @@ class AuthService
         $user = $this->users->findByUsername($username);
         // password_verify compares the typed password with the bcrypt hash saved in the DB.
         if ($user === null || !password_verify($password, $user['password_hash'])) {
-            throw new ApiException('Utilizador ou password incorretos.', 401);
+            throw new ApiException('Utilizador ou palavra-passe incorretos.', 401);
         }
         $isAdmin = $user['role'] === 'admin';
         if ($isAdmin !== $adminArea) {
-            throw new ApiException('Utilizador ou password incorretos.', 401);
+            throw new ApiException('Utilizador ou palavra-passe incorretos.', 401);
         }
         if ($user['account_status'] === 'pending') {
             throw new ApiException('A sua conta ainda aguarda aprovação.', 403);
@@ -56,7 +56,7 @@ class AuthService
         ];
         $password = (string) ($data['password'] ?? '');
         if (strlen($password) < 8) {
-            throw new ApiException('A password deve ter pelo menos 8 caracteres.', 422);
+            throw new ApiException('A palavra-passe deve ter pelo menos 8 caracteres.', 422);
         }
         if ($this->users->usernameOrEmailTaken($user['username'], $user['email'])) {
             throw new ApiException('Já existe uma conta com esse utilizador ou email.', 409);

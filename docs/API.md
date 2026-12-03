@@ -19,9 +19,9 @@ Errors: `{ "error": "message" }` with HTTP 401 (not logged in), 403 (wrong role)
 | GET | orders | client | – | own orders |
 | POST | orders | client | origin_lat, origin_long, dest_lat, dest_long, products[] | creates an order (awaiting_payment) |
 | GET | orders/{id} | owner/courier/staff/admin | – | one order |
-| POST | orders/{id}/cancel | client | – | cancels before a courier takes it |
+| POST | orders/{id}/cancel | client | – | cancels only before payment (`awaiting_payment`) |
 | POST | orders/{id}/pay | client | – | WP1: returns checkout_url |
-| POST | orders/{id}/pay-rto | client | – | WP4: returns checkout_url for the difference |
+| POST | orders/{id}/pay-rto | client | outcome (`deliver` \| `return`) | WP4: returns checkout_url for the difference; after payment the order is delivered or returned to origin |
 | GET | payments/{id}/return | client | gateway query | confirms the payment and redirects to client.php |
 | GET | payments/return | client | ?status=…&id=<MockGateway id> | same, when the gateway only sends its own id |
 | GET | payments/{id}/simulate | client | – | offline checkout page |
@@ -30,7 +30,7 @@ Errors: `{ "error": "message" }` with HTTP 401 (not logged in), 403 (wrong role)
 | POST | courier/route/orders | courier | vehicle_id, order_ids[] | WP2: pool orders (capacity check) |
 | GET | courier/history | courier | – | completed deliveries |
 | POST | orders/{id}/start | courier | – | Initiated → In Progress |
-| POST | orders/{id}/release | courier | – | back to the available list (attempt + 1) |
+| POST | orders/{id}/release | courier | – | back to the available list (attempt + 1), only before pickup (`initiated`) |
 | POST | orders/{id}/weigh | courier | real_weight_kg | WP4 re-weighing |
 | POST | orders/{id}/complete | courier | form: signature (data URL) and/or photo | e-POD → Completed |
 | GET | offers/current | courier | – | WP3: open proposal (also expires old ones) |
@@ -44,5 +44,5 @@ Errors: `{ "error": "message" }` with HTTP 401 (not logged in), 403 (wrong role)
 | GET | vehicles/alerts | staff/admin | – | expired / expiring documents |
 | GET | users | staff/admin | role, status | accounts to review |
 | POST | users/{id}/review | staff (couriers) / admin (staff) | decision = active/rejected | approval |
-| GET | csv/export | admin | entity = users/staff/vehicles/orders | CSV download |
+| GET | csv/export | admin | entity = users/staff/vehicles/orders | CSV download in the same format as the import (users: `password_hash`; orders: one line per product, `order_ref`) |
 | POST | csv/import | admin | form: entity, file | CSV import |

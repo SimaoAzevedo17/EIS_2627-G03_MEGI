@@ -16,6 +16,14 @@ const numericPattern = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
 let productCount = 0;
 let pendingOrderData = null; // data of the last quote, sent when the client confirms
 
+/** The form changed after the quote: hide it, so the client must recalculate before confirming. */
+function invalidateQuote() {
+    pendingOrderData = null;
+    if (typeof quoteBox !== 'undefined' && quoteBox) {
+        quoteBox.hidden = true;
+    }
+}
+
 // ------------------------------------------------------------------ map
 const orderMap = PandaMap.create('order-map');
 const routeLayer = L.featureGroup().addTo(orderMap);
@@ -28,6 +36,7 @@ orderMap.on('click', (event) => {
     orderForm.elements[`${prefix}_lat`].value = event.latlng.lat.toFixed(6);
     orderForm.elements[`${prefix}_long`].value = event.latlng.lng.toFixed(6);
     nextClickIsOrigin = !nextClickIsOrigin;
+    invalidateQuote(); // new coordinates = new distance = new price
     drawFormRoute();
 });
 
@@ -94,8 +103,10 @@ function addProduct() {
             return;
         }
         entry.remove();
+        invalidateQuote(); // products changed = new weight/volume = new price
     });
     productList.append(entry);
+    invalidateQuote();
     UI.twoDecimals(entry.querySelector('[name="weight_kg"]'));
 }
 
@@ -194,6 +205,10 @@ document.getElementById('edit-order').addEventListener('click', () => {
 });
 
 document.getElementById('confirm-order').addEventListener('click', async () => {
+    if (!pendingOrderData) {
+        UI.message(orderAlert, 'Os dados mudaram: calcule o preço de novo antes de confirmar.', 'error');
+        return;
+    }
     try {
         const result = await Api.post('orders', pendingOrderData);
         await startPayment(result.order.id, 'pay');
@@ -203,8 +218,8 @@ document.getElementById('confirm-order').addEventListener('click', async () => {
 });
 
 /** Opens the MockGateway checkout (WP1). kind = "pay" or "pay-rto". */
-async function startPayment(orderId, kind) {
-    const payment = await Api.post(`orders/${orderId}/${kind}`);
+async function startPayment(orderId, kind, body = {}) {
+    const payment = await Api.post(`orders/${orderId}/${kind}`, body);
     window.location.href = payment.checkout_url;
 }
 
@@ -229,12 +244,14 @@ function buildOrderCard(order) {
             () => startPayment(order.id, 'pay').catch((e) => UI.message(ordersAlert, e.message, 'error'))));
     }
     if (order.status === 'rto_hold') {
-        // WP4: explanation of the hold + payment of the difference
+        // WP4: explanation of the hold + payment of the difference; the client chooses delivery or return to origin
         card.append(UI.el('p', `Encomenda retida: ${order.rto_reason}`, 'rto-notice'));
-        actions.append(UI.button(`Pagar diferença (${UI.euro(order.rto_amount_due)})`, 'approval-button approval-button-approve',
-            () => startPayment(order.id, 'pay-rto').catch((e) => UI.message(ordersAlert, e.message, 'error'))));
+        actions.append(UI.button(`Pagar ${UI.euro(order.rto_amount_due)} e entregar`, 'approval-button approval-button-approve',
+            () => startPayment(order.id, 'pay-rto', { outcome: 'deliver' }).catch((e) => UI.message(ordersAlert, e.message, 'error'))));
+        actions.append(UI.button(`Pagar ${UI.euro(order.rto_amount_due)} e devolver à origem`, 'approval-button',
+            () => startPayment(order.id, 'pay-rto', { outcome: 'return' }).catch((e) => UI.message(ordersAlert, e.message, 'error'))));
     }
-    if (['awaiting_payment', 'pending'].includes(order.status)) {
+    if (order.status === 'awaiting_payment') { // after payment the order can no longer be cancelled
         actions.append(UI.button('Cancelar', 'approval-button', async () => {
             try {
                 await Api.post(`orders/${order.id}/cancel`);
@@ -256,7 +273,7 @@ function buildOrderCard(order) {
 async function loadOrders() {
     try {
         const orders = await Api.get('orders');
-        const active = orders.filter((o) => !['completed', 'cancelled'].includes(o.status));
+        const active = orders.filter((o) => !['completed', 'returned', 'cancelled'].includes(o.status));
         ordersList.replaceChildren();
         if (active.length === 0) {
             ordersList.append(UI.el('p', 'Não tem encomendas ativas.'));
@@ -264,7 +281,7 @@ async function loadOrders() {
         active.forEach((order) => ordersList.append(buildOrderCard(order)));
 
         historyBody.replaceChildren();
-        orders.filter((o) => ['completed', 'cancelled'].includes(o.status)).forEach((order) => {
+        orders.filter((o) => ['completed', 'returned', 'cancelled'].includes(o.status)).forEach((order) => {
             const row = document.createElement('tr');
             row.append(
                 UI.el('td', `#${order.id}`),
@@ -297,6 +314,8 @@ if (params.has('payment')) {
     activateTab(document.getElementById('client-orders-tab'));
     if (params.get('payment') === 'ok') {
         UI.message(ordersAlert, `Pagamento da encomenda #${params.get('order')} confirmado.`, 'success');
+    } else if (params.get('payment') === 'rejected') {
+        UI.message(ordersAlert, `O pagamento não foi aplicado: a encomenda #${params.get('order')} já estava paga ou foi cancelada.`, 'error');
     } else {
         UI.message(ordersAlert, `O pagamento da encomenda #${params.get('order')} não foi concluído. Pode tentar de novo.`, 'error');
     }

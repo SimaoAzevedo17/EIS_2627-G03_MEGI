@@ -7,6 +7,10 @@
  * The courier has OFFER_SECONDS (60 s) to accept or decline; after that the offer expires
  * and the next nearest courier receives it.
  *
+ * A courier who already has an active route only receives orders that still fit that route's vehicle
+ * (WP2 capacity). If every eligible courier was already asked, the order is offered again to them
+ * after REOFFER_SECONDS, so it does not stay forever without a proposal.
+ *
  * There is no cron job: expired offers are processed every time a courier page polls
  * GET offers/current (every few seconds), which is enough for a small system.
  */
@@ -38,9 +42,11 @@ class DispatchService
             return null;
         }
 
-        $candidates = $this->offers->listEligibleCouriers((float) $order['total_weight_kg'], (float) $order['total_volume_m3']);
-        $excluded = array_merge($this->offers->courierIdsAlreadyAsked($orderId), $this->offers->courierIdsBusy());
-        $candidates = array_diff($candidates, $excluded);
+        $weight = (float) ($order['real_weight_kg'] ?? $order['total_weight_kg']); // WP4: real weight if weighed
+        $volume = (float) $order['total_volume_m3'];
+        $candidates = $this->offers->listEligibleCouriers($weight, $volume);
+        $excluded = array_merge($this->offers->courierIdsAskedRecently($orderId, defined('REOFFER_SECONDS') ? REOFFER_SECONDS : 300), $this->offers->courierIdsBusy());
+        $candidates = array_filter(array_diff($candidates, $excluded), fn ($id) => $this->fitsActiveRoute($id, $weight, $volume));
 
         $nearestId = null;
         $nearestKm = PHP_FLOAT_MAX;
@@ -56,6 +62,19 @@ class DispatchService
             return null; // nobody left: the order stays in the "available orders" list
         }
         return $this->offers->insert($orderId, $nearestId, OFFER_SECONDS);
+    }
+
+    /** WP2 + WP3: a courier with an active route can only take the order if the route's vehicle still has room. */
+    private function fitsActiveRoute(int $courierId, float $weight, float $volume): bool
+    {
+        $routes = new RouteDAO();
+        $route = $routes->findActiveWithCapacity($courierId);
+        if ($route === null) {
+            return true; // no route yet: listEligibleCouriers already checked his vehicles
+        }
+        $load = $routes->currentLoad((int) $route['id']);
+        return (float) $load['weight_kg'] + $weight <= (float) $route['max_weight_kg']
+            && (float) $load['volume_m3'] + $volume <= (float) $route['max_volume_m3'];
     }
 
     /** [lat, long] of the last drop-off, or the default position. */

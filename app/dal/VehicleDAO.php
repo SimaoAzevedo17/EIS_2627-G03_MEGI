@@ -3,7 +3,7 @@
 class VehicleDAO extends BaseDAO
 {
     // Every vehicle query joins its type, because the capacity lives in vehicle_type.
-    private const SELECT = 'SELECT v.*, t.type_name, t.max_weight_kg, t.max_volume_m3, u.name AS courier_name
+    private const SELECT = 'SELECT v.*, t.type_name, t.max_weight_kg, t.max_volume_m3, u.name AS courier_name, u.username AS courier_username
                             FROM vehicle v
                             JOIN vehicle_type t ON t.id = v.vehicle_type_id
                             JOIN user u ON u.id = v.courier_id';
@@ -11,6 +11,11 @@ class VehicleDAO extends BaseDAO
     public function listTypes(): array
     {
         return $this->fetchAll('SELECT * FROM vehicle_type ORDER BY max_weight_kg');
+    }
+
+    public function findTypeById(int $id): ?array
+    {
+        return $this->fetchOne('SELECT * FROM vehicle_type WHERE id = ?', [$id]);
     }
 
     public function findTypeByName(string $name): ?array

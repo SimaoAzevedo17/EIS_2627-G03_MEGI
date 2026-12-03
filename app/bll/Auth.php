@@ -16,9 +16,21 @@ class Auth
         session_destroy();
     }
 
+    /**
+     * The logged-in user, or null. The account is checked in the database on every request, so an
+     * account that was rejected (or put back to pending) after logging in loses access immediately.
+     */
     public static function user(): ?array
     {
-        return $_SESSION['user'] ?? null;
+        $user = $_SESSION['user'] ?? null;
+        if ($user !== null) {
+            $current = (new UserDAO())->findById((int) $user['id']);
+            if ($current === null || $current['account_status'] !== 'active') {
+                self::logout();
+                return null;
+            }
+        }
+        return $user;
     }
 
     public static function id(): int

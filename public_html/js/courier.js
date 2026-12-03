@@ -33,9 +33,11 @@ async function drawActiveRoute() {
     activeRoute.stops.forEach((stop, index) => {
         const latLng = [stop.lat, stop.long];
         const isPickup = stop.type === 'pickup';
-        PandaMap.numberedMarker(latLng, index + 1, isPickup ? '#1e8449' : '#c0392b')
+        const isReturn = stop.type === 'return'; // WP4: parcel taken back to origin after an RTO
+        const label = isPickup ? 'Recolha' : (isReturn ? 'Devolução à origem' : 'Entrega');
+        PandaMap.numberedMarker(latLng, index + 1, isPickup ? '#1e8449' : (isReturn ? '#d68910' : '#c0392b'))
             .addTo(routeLayer)
-            .bindPopup(`${index + 1}. ${isPickup ? 'Recolha' : 'Entrega'} da encomenda #${stop.order_id}`);
+            .bindPopup(`${index + 1}. ${label} da encomenda #${stop.order_id}`);
         points.push(latLng);
     });
     const info = await PandaMap.drawRoute(courierMap, routeLayer, points);
@@ -126,6 +128,10 @@ async function loadVehicles() {
 }
 
 function setupVehicleForms() {
+    // Expiry dates can't be in the past (also checked by the server).
+    const today = new Date().toISOString().slice(0, 10);
+    document.querySelectorAll('#new-vehicle-form input[type="date"], #documents-update-form input[type="date"]')
+        .forEach((input) => { input.min = today; });
     const newForm = document.getElementById('new-vehicle-form');
     newForm.addEventListener('submit', async (event) => {
         event.preventDefault();
@@ -199,18 +205,28 @@ function buildRouteOrderCard(order) {
         return card;
     }
 
+    if (order.rto_outcome === 'return') {
+        card.append(UI.el('p', 'RTO pago — o cliente pediu a DEVOLUÇÃO À ORIGEM. Leve a encomenda de volta ao ponto de recolha.', 'rto-notice'));
+    }
+
     const actions = UI.el('div', null, 'approval-actions');
     if (order.status === 'initiated') {
         actions.append(UI.button('Recolhida — iniciar entrega', 'approval-button approval-button-approve',
             () => orderAction(`orders/${order.id}/start`, {}, 'Entrega iniciada.')));
     } else if (order.status === 'in_progress') {
-        actions.append(UI.button('Concluir com e-POD', 'approval-button approval-button-approve', () => openProof(order.id)));
+        const completeLabel = order.rto_outcome === 'return' ? 'Devolvida à origem — e-POD' : 'Concluir com e-POD';
+        actions.append(UI.button(completeLabel, 'approval-button approval-button-approve', () => openProof(order.id)));
     }
-    actions.append(UI.button('Cancelar (devolver à lista)', 'approval-button',
-        () => orderAction(`orders/${order.id}/release`, {}, 'Encomenda devolvida.')));
+    if (order.status === 'initiated') { // only before pickup
+        actions.append(UI.button('Cancelar (devolver à lista)', 'approval-button',
+            () => orderAction(`orders/${order.id}/release`, {}, 'Encomenda devolvida.')));
+    }
     card.append(actions);
 
-    // WP4 re-weighing
+    // WP4 re-weighing (only once: after the parcel is weighed the form is no longer shown)
+    if (order.real_weight_kg !== null && order.real_weight_kg !== undefined) {
+        return card;
+    }
     const weighForm = UI.el('div', null, 'inline-form');
     const label = UI.el('label', 'Peso real (kg)');
     const input = document.createElement('input');
@@ -244,8 +260,11 @@ async function loadRoute() {
         routeSummary.textContent = `Rota #${activeRoute.id} · ${activeRoute.type_name} ${activeRoute.license_plate} · `
             + `Carga: ${UI.number(activeRoute.load.weight_kg)} / ${UI.number(activeRoute.max_weight_kg)} kg, `
             + `${UI.number(activeRoute.load.volume_m3, 3)} / ${UI.number(activeRoute.max_volume_m3, 3)} m³`;
+        if (activeRoute.capacity_problem) { // WP2 capacity after re-weighing (WP4)
+            routeSummary.append(document.createElement('br'), UI.el('strong', `ATENÇÃO: ${activeRoute.capacity_problem}`, 'rto-notice'));
+        }
         activeRoute.orders
-            .filter((o) => o.status !== 'completed')
+            .filter((o) => !['completed', 'returned'].includes(o.status))
             .forEach((order) => routeOrders.append(buildRouteOrderCard(order)));
     }
     drawActiveRoute();
@@ -299,6 +318,9 @@ document.getElementById('pool-submit').addEventListener('click', async () => {
     const vehicleId = Number(document.getElementById('pool-vehicle').value);
     try {
         await Api.post('courier/route/orders', { vehicle_id: vehicleId, order_ids: orderIds });
+        if (currentOffer && orderIds.includes(Number(currentOffer.order_id))) {
+            showOffer(null); // the offered order is now on the route: the proposal is closed
+        }
         UI.message(alertBox, `${orderIds.length} encomenda(s) adicionada(s) à rota.`, 'success');
         await refreshOrders();
     } catch (error) {
@@ -312,11 +334,14 @@ async function loadHistory() {
     completedBody.replaceChildren();
     orders.forEach((order) => {
         const row = UI.el('tr');
+        const returned = order.status === 'returned'; // WP4: taken back to the origin
         row.append(
             UI.el('td', `#${order.id}`),
-            UI.el('td', `${UI.number(order.dest_lat, 4)}, ${UI.number(order.dest_long, 4)}`),
+            UI.el('td', returned
+                ? `${UI.number(order.origin_lat, 4)}, ${UI.number(order.origin_long, 4)} (origem)`
+                : `${UI.number(order.dest_lat, 4)}, ${UI.number(order.dest_long, 4)}`),
             UI.el('td', UI.date(order.completed_at)),
-            UI.el('td', 'Concluída', 'order-status-completed')
+            UI.el('td', returned ? 'Devolvida à origem' : 'Concluída', returned ? '' : 'order-status-completed')
         );
         completedBody.append(row);
     });
@@ -358,6 +383,7 @@ async function pollOffer() {
     try {
         const data = await Api.get('offers/current');
         showOffer(data.offer);
+        await loadAvailable(); // offers change which orders can be pooled (WP2 + WP3)
     } catch (error) {
         // ignore temporary network errors; next poll tries again
     }
@@ -467,9 +493,11 @@ document.getElementById('submit-epod').addEventListener('click', async () => {
         data.append('photo', photoInput.files[0]);
     }
     try {
-        await Api.post(`orders/${proofOrderId}/complete`, data);
+        const result = await Api.post(`orders/${proofOrderId}/complete`, data);
         epodSection.hidden = true;
-        UI.message(alertBox, `Encomenda #${proofOrderId} entregue e concluída.`, 'success');
+        UI.message(alertBox, result.status === 'returned'
+            ? `Encomenda #${proofOrderId} devolvida à origem (RTO).`
+            : `Encomenda #${proofOrderId} entregue e concluída.`, 'success');
         proofOrderId = null;
         await refreshOrders();
     } catch (error) {
@@ -488,5 +516,4 @@ loadVehicleTypes();
 loadVehicles();
 refreshOrders();
 pollOffer();
-setInterval(pollOffer, 5000);
-setInterval(loadAvailable, 15000);
+setInterval(pollOffer, 5000); // also refreshes the available orders

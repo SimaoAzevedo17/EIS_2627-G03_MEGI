@@ -38,13 +38,16 @@ class VehicleService
             throw new ApiException('Envie o documento do seguro e o da inspeção.', 422);
         }
         $typeId = Validator::integer($data['vehicle_type_id'] ?? null, 'Tipo de veículo');
+        if ($this->vehicles->findTypeById($typeId) === null) {
+            throw new ApiException('Escolha um tipo de veículo válido.', 422);
+        }
         $id = $this->vehicles->insert([
             'courier_id'             => $courierId,
             'vehicle_type_id'        => $typeId,
             'license_plate'          => $plate,
             'model'                  => Validator::text($data['model'] ?? '', 'Modelo', 80),
-            'insurance_expiry_date'  => Validator::date($data['insurance_expiry_date'] ?? '', 'Validade do seguro'),
-            'inspection_expiry_date' => Validator::date($data['inspection_expiry_date'] ?? '', 'Validade da inspeção'),
+            'insurance_expiry_date'  => $this->validUntil($data['insurance_expiry_date'] ?? '', 'Validade do seguro'),
+            'inspection_expiry_date' => $this->validUntil($data['inspection_expiry_date'] ?? '', 'Validade da inspeção'),
             'insurance_doc'          => FileStorage::saveUpload($insuranceDoc, 'docs'),
             'inspection_doc'         => FileStorage::saveUpload($inspectionDoc, 'docs'),
         ]);
@@ -63,12 +66,22 @@ class VehicleService
         }
         $this->vehicles->updateDocuments(
             $vehicleId,
-            Validator::date($data['insurance_expiry_date'] ?? '', 'Validade do seguro'),
-            Validator::date($data['inspection_expiry_date'] ?? '', 'Validade da inspeção'),
+            $this->validUntil($data['insurance_expiry_date'] ?? '', 'Validade do seguro'),
+            $this->validUntil($data['inspection_expiry_date'] ?? '', 'Validade da inspeção'),
             $insuranceDoc ? FileStorage::saveUpload($insuranceDoc, 'docs') : null,
             $inspectionDoc ? FileStorage::saveUpload($inspectionDoc, 'docs') : null
         );
         return $this->vehicles->findById($vehicleId);
+    }
+
+    /** Expiry date sent by the courier: a valid date that has not passed yet. */
+    private function validUntil(mixed $value, string $label): string
+    {
+        $date = Validator::date($value, $label);
+        if ($date < date('Y-m-d')) {
+            throw new ApiException("O campo \"$label\" não pode ser uma data já passada.", 422);
+        }
+        return $date;
     }
 
     public function review(int $vehicleId, string $decision): array

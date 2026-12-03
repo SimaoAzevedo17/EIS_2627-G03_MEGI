@@ -13,7 +13,8 @@ class FileStorage
         'image/webp'      => 'webp',
     ];
 
-    public static function saveUpload(array $file, string $folder): string
+    /** $imagesOnly = true for the e-POD photo (a PDF is not a photo). */
+    public static function saveUpload(array $file, string $folder, bool $imagesOnly = false): string
     {
         if ($file['error'] !== UPLOAD_ERR_OK) {
             throw new ApiException('Falha no envio do ficheiro.', 422);
@@ -25,6 +26,9 @@ class FileStorage
         $mime = mime_content_type($file['tmp_name']);
         if (!isset(self::ALLOWED[$mime])) {
             throw new ApiException('Só são aceites ficheiros PDF ou imagens.', 422);
+        }
+        if ($imagesOnly && !str_starts_with($mime, 'image/')) {
+            throw new ApiException('A fotografia do e-POD tem de ser uma imagem (JPG, PNG ou WebP).', 422);
         }
         $name = $folder . '/' . bin2hex(random_bytes(8)) . '.' . self::ALLOWED[$mime];
         self::ensureFolder($folder);

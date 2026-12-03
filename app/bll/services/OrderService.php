@@ -5,10 +5,11 @@ class OrderService
     public const STATUS_LABELS = [
         'awaiting_payment' => 'A aguardar pagamento',
         'pending'          => 'À espera de estafeta',
-        'initiated'        => 'Aceite (Initiated)',
+        'initiated'        => 'Aceite',
         'in_progress'      => 'Em curso',
         'rto_hold'         => 'Retida (RTO) — pagamento em falta',
         'completed'        => 'Concluída',
+        'returned'         => 'Devolvida à origem (RTO)',
         'cancelled'        => 'Cancelada',
     ];
 
@@ -132,7 +133,7 @@ class OrderService
         return $order;
     }
 
-    /** The client can cancel only before a courier takes the order. */
+    /** The client can cancel only before paying (after payment the order is in the dispatch queue - WP1/WP3). */
     public function cancelByClient(int $orderId, int $clientId): array
     {
         Database::transaction(function () use ($orderId, $clientId) {
@@ -140,8 +141,8 @@ class OrderService
             if ($order === null || (int) $order['client_id'] !== $clientId) {
                 throw new ApiException('Encomenda não encontrada.', 404);
             }
-            if (!in_array($order['status'], ['awaiting_payment', 'pending'], true)) {
-                throw new ApiException('Só pode cancelar encomendas que ainda não foram aceites por um estafeta.', 409);
+            if ($order['status'] !== 'awaiting_payment') {
+                throw new ApiException('Só pode cancelar encomendas que ainda não foram pagas.', 409);
             }
             $this->orders->setStatus($orderId, 'cancelled');
             (new DispatchOfferDAO())->closeOpenForOrder($orderId);

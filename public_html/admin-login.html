@@ -29,22 +29,22 @@
 
         <section class="auth-card" aria-label="Acesso de administração">
             <section class="form-panel" id="login-panel" aria-labelledby="admin-login-heading">
-                <h3 class="form-heading" id="admin-login-heading">Login do administrador</h3>
+                <h3 class="form-heading" id="admin-login-heading">Entrada do administrador</h3>
                 <form id="admin-login-form" novalidate>
                     <div class="form-alert" id="login-alert" role="alert" aria-live="polite"></div>
                     <div class="form-grid">
                         <div class="field field-full">
-                            <label for="login-username">Username <span class="required-mark" aria-hidden="true">*</span></label>
+                            <label for="login-username">Utilizador <span class="required-mark" aria-hidden="true">*</span></label>
                             <input id="login-username" name="username" type="text" autocomplete="username"
                                    required aria-describedby="login-username-error">
                             <p class="field-error" id="login-username-error"></p>
                         </div>
                         <div class="field field-full">
-                            <label for="login-password">Password <span class="required-mark" aria-hidden="true">*</span></label>
+                            <label for="login-password">Palavra-passe <span class="required-mark" aria-hidden="true">*</span></label>
                             <div class="password-input">
                                 <input id="login-password" name="password" type="password" autocomplete="current-password"
                                        required aria-describedby="login-password-error">
-                                <button class="password-toggle" type="button" aria-label="Mostrar password"
+                                <button class="password-toggle" type="button" aria-label="Mostrar palavra-passe"
                                         aria-controls="login-password">
                                     <svg data-password-show-icon viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                                         <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path>
@@ -81,14 +81,14 @@
             const hideIcon = toggle.querySelector('[data-password-hide-icon]');
 
             password.type = 'password';
-            toggle.setAttribute('aria-label', 'Mostrar password');
+            toggle.setAttribute('aria-label', 'Mostrar palavra-passe');
             showIcon.hidden = false;
             hideIcon.hidden = true;
 
             toggle.addEventListener('click', () => {
                 const isPasswordVisible = password.type === 'password';
                 password.type = isPasswordVisible ? 'text' : 'password';
-                toggle.setAttribute('aria-label', isPasswordVisible ? 'Ocultar password' : 'Mostrar password');
+                toggle.setAttribute('aria-label', isPasswordVisible ? 'Ocultar palavra-passe' : 'Mostrar palavra-passe');
                 showIcon.hidden = isPasswordVisible;
                 hideIcon.hidden = !isPasswordVisible;
             });
@@ -102,7 +102,7 @@
             const username = form.elements.username.value.trim();
             const password = form.elements.password.value;
             if (!username || !password) {
-                UI.message(alert, 'Preencha o utilizador e a password.', 'error');
+                UI.message(alert, 'Preencha o utilizador e a palavra-passe.', 'error');
                 return;
             }
             try {

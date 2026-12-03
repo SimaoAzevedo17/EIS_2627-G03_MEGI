@@ -74,7 +74,7 @@ class OrderDAO extends BaseDAO
     {
         return $this->fetchAll(
             "SELECT o.* FROM orders o JOIN route r ON r.id = o.route_id
-             WHERE r.courier_id = ? AND o.status = 'completed'
+             WHERE r.courier_id = ? AND o.status IN ('completed', 'returned')
              ORDER BY o.completed_at DESC",
             [$courierId]
         );
@@ -92,12 +92,17 @@ class OrderDAO extends BaseDAO
         );
     }
 
-    /** WP3: the courier's position is the destination of his last delivery. */
+    /**
+     * WP3: the courier's position is where his last drop-off happened:
+     * the destination of a delivery, or the origin of an order returned after an RTO (WP4).
+     */
     public function findLastDropOff(int $courierId): ?array
     {
         return $this->fetchOne(
-            "SELECT o.dest_lat, o.dest_long FROM orders o JOIN route r ON r.id = o.route_id
-             WHERE r.courier_id = ? AND o.status = 'completed'
+            "SELECT IF(o.status = 'returned', o.origin_lat, o.dest_lat)   AS dest_lat,
+                    IF(o.status = 'returned', o.origin_long, o.dest_long) AS dest_long
+             FROM orders o JOIN route r ON r.id = o.route_id
+             WHERE r.courier_id = ? AND o.status IN ('completed', 'returned')
              ORDER BY o.completed_at DESC LIMIT 1",
             [$courierId]
         );
@@ -127,22 +132,23 @@ class OrderDAO extends BaseDAO
         );
     }
 
-    public function complete(int $id, ?string $signature, ?string $photo): void
+    /** $status: 'completed' (delivered) or 'returned' (WP4: taken back to origin after an RTO). */
+    public function complete(int $id, ?string $signature, ?string $photo, string $status = 'completed'): void
     {
         $this->execute(
-            "UPDATE orders SET status = 'completed', completed_at = NOW(), epod_signature = ?, epod_photo = ? WHERE id = ?",
-            [$signature, $photo, $id]
+            "UPDATE orders SET status = ?, completed_at = NOW(), epod_signature = ?, epod_photo = ? WHERE id = ?",
+            [$status, $signature, $photo, $id]
         );
     }
 
     /** WP4: the parcel is heavier than declared -> Return To Origin hold. */
-    public function putOnRtoHold(int $id, float $realWeight, float $amountDue, string $reason, string $previousStatus): void
+    public function putOnRtoHold(int $id, float $realWeight, float $newPrice, float $amountDue, string $reason, string $previousStatus): void
     {
         $this->execute(
-            "UPDATE orders SET real_weight_kg = ?, rto_amount_due = ?, rto_reason = ?,
+            "UPDATE orders SET real_weight_kg = ?, rto_new_price = ?, rto_amount_due = ?, rto_reason = ?,
                                status_before_rto = ?, status = 'rto_hold'
              WHERE id = ?",
-            [$realWeight, $amountDue, $reason, $previousStatus, $id]
+            [$realWeight, $newPrice, $amountDue, $reason, $previousStatus, $id]
         );
     }
 
@@ -152,13 +158,44 @@ class OrderDAO extends BaseDAO
         $this->execute('UPDATE orders SET real_weight_kg = ? WHERE id = ?', [$realWeight, $id]);
     }
 
-    /** WP4: client paid the difference -> order continues where it stopped. */
-    public function releaseRtoHold(int $id, float $amountPaid): void
+    public function setRtoReason(int $id, string $reason): void
+    {
+        $this->execute('UPDATE orders SET rto_reason = ? WHERE id = ?', [$reason, $id]);
+    }
+
+    /** WP4: client chose what happens after paying: 'deliver' (completed) or 'return' (back to origin). */
+    public function setRtoOutcome(int $id, string $outcome): void
+    {
+        $this->execute('UPDATE orders SET rto_outcome = ? WHERE id = ?', [$outcome, $id]);
+    }
+
+    /**
+     * WP4: client paid -> order continues where it stopped.
+     * The price becomes the recalculated freight price; the distance adjustment (RTO) is a separate
+     * charge (it stays in the payment table, which is what revenue is based on), so a later
+     * re-weighing compares against the real freight price.
+     */
+    public function releaseRtoHold(int $id): void
     {
         $this->execute(
-            'UPDATE orders SET price = price + ?, rto_amount_due = NULL, status = status_before_rto, status_before_rto = NULL
+            'UPDATE orders SET price = COALESCE(rto_new_price, price), rto_new_price = NULL, rto_amount_due = NULL,
+                               status = status_before_rto, status_before_rto = NULL
              WHERE id = ?',
-            [$amountPaid, $id]
+            [$id]
+        );
+    }
+
+    /** CSV export in the import format: one line per product, lines of the same order share order_ref. */
+    public function listForExport(): array
+    {
+        return $this->fetchAll(
+            "SELECT o.id AS order_ref, u.username AS client_username, o.origin_lat, o.origin_long, o.dest_lat, o.dest_long,
+                    p.description, p.category, p.weight_kg, p.volume_m3, p.quantity,
+                    IF(o.paid_at IS NULL, 'no', 'yes') AS paid
+             FROM orders o
+             JOIN user u    ON u.id = o.client_id
+             JOIN product p ON p.order_id = o.id
+             ORDER BY o.id, p.id"
         );
     }
 

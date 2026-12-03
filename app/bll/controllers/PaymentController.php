@@ -11,7 +11,7 @@ class PaymentController
     public function payRto(Request $request): void
     {
         $client = Auth::requireRole('client');
-        Response::json((new PaymentService())->start($request->param('id'), $client['id'], 'rto'));
+        Response::json((new PaymentService())->start($request->param('id'), $client['id'], 'rto', $request->input('outcome')));
     }
 
     /** MockGateway sends the browser back here; we confirm and redirect to the client page. */
@@ -20,9 +20,9 @@ class PaymentController
         $client = Auth::requireRole('client');
         $paymentId = $request->param('id');
         $service = new PaymentService();
-        $paid = $service->confirm($paymentId, $client['id'], $_GET);
+        $result = $service->confirm($paymentId, $client['id'], $_GET); // ok | failed | rejected
         $payment = $service->getPaymentWithOrder($paymentId, $client['id']);
-        Response::redirect(Request::baseUrl() . '/client.php?payment=' . ($paid ? 'ok' : 'failed') . '&order=' . $payment['order_id']);
+        Response::redirect(Request::baseUrl() . '/client.php?payment=' . $result . '&order=' . $payment['order_id']);
     }
 
     /** Same, when MockGateway only sends its own id: payments/return?status=success&id=... */

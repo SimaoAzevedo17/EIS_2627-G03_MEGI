@@ -66,4 +66,17 @@ class UserDAO extends BaseDAO
     {
         return $this->fetchAll('SELECT ' . self::PUBLIC_COLUMNS . ' FROM user ORDER BY id');
     }
+
+    /**
+     * CSV export in the same format as the import. Passwords are only stored encrypted (bcrypt),
+     * so the hash is exported; the import accepts it in the "password_hash" column.
+     */
+    public function listForExport(?string $role = null): array
+    {
+        return $this->fetchAll(
+            'SELECT username, password_hash, email, name, phone, nif, role, account_status
+             FROM user WHERE (? IS NULL OR role = ?) ORDER BY id',
+            [$role, $role]
+        );
+    }
 }

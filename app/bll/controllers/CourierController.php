@@ -59,7 +59,10 @@ class CourierController
     public function complete(Request $request): void
     {
         $courier = Auth::requireRole('courier');
-        (new RouteService())->complete($request->param('id'), $courier['id'], $request->input('signature'), $request->file('photo'));
-        Response::json(['message' => 'Entrega concluída com e-POD.']);
+        $status = (new RouteService())->complete($request->param('id'), $courier['id'], $request->input('signature'), $request->file('photo'));
+        Response::json([
+            'status'  => $status,
+            'message' => $status === 'returned' ? 'Encomenda devolvida à origem (RTO) com e-POD.' : 'Entrega concluída com e-POD.',
+        ]);
     }
 }

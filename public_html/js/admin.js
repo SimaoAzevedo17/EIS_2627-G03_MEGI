@@ -5,7 +5,8 @@ const kpiGrid = document.getElementById('kpi-grid');
 const monthNames = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 const statusInfo = {
     completed: ['Concluídas', 'status-completed'],
-    initiated: ['Aceites (Initiated)', 'status-progress'],
+    returned: ['Devolvidas (RTO)', 'status-cancelled'],
+    initiated: ['Aceites', 'status-progress'],
     in_progress: ['Em curso', 'status-progress'],
     pending: ['À espera de estafeta', 'status-pending'],
     awaiting_payment: ['A aguardar pagamento', 'status-pending'],
@@ -175,7 +176,7 @@ csvForm.addEventListener('submit', async (event) => {
     }
     try {
         const result = await Api.post('csv/import', new FormData(csvForm));
-        const text = `${result.imported} linha(s) importada(s).` + (result.errors.length ? ` Erros: ${result.errors.join(' | ')}` : '');
+        const text = `${result.imported} registo(s) importado(s).` + (result.errors.length ? ` Erros: ${result.errors.join(' | ')}` : '');
         UI.message(alert, text, result.errors.length ? 'error' : 'success');
         csvForm.reset();
         loadStats();

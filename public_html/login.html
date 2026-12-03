@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Inicie sessão ou crie uma conta na PandaExpress.">
-    <title>Login e Registo | PandaExpress</title>
+    <title>Entrar e Registo | PandaExpress</title>
     <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
@@ -29,7 +29,7 @@
         <section class="auth-card" aria-label="Acesso à plataforma">
             <div class="auth-tabs" role="tablist" aria-label="Escolha uma opção">
                 <button class="tab-button" id="login-tab" type="button" role="tab"
-                        aria-selected="true" aria-controls="login-panel">Login</button>
+                        aria-selected="true" aria-controls="login-panel">Entrar</button>
                 <button class="tab-button" id="register-tab" type="button" role="tab"
                         aria-selected="false" aria-controls="register-panel" tabindex="-1">Registo</button>
             </div>
@@ -41,17 +41,17 @@
                     <div class="form-alert" id="login-alert" role="alert" aria-live="polite"></div>
                     <div class="form-grid">
                         <div class="field field-full">
-                            <label for="login-username">Username <span class="required-mark" aria-hidden="true">*</span></label>
+                            <label for="login-username">Utilizador <span class="required-mark" aria-hidden="true">*</span></label>
                             <input id="login-username" name="username" type="text" autocomplete="username"
                                    required aria-describedby="login-username-error">
                             <p class="field-error" id="login-username-error"></p>
                         </div>
                         <div class="field field-full">
-                            <label for="login-password">Password <span class="required-mark" aria-hidden="true">*</span></label>
+                            <label for="login-password">Palavra-passe <span class="required-mark" aria-hidden="true">*</span></label>
                             <div class="password-input">
                                 <input id="login-password" name="password" type="password" autocomplete="current-password"
                                        required aria-describedby="login-password-error">
-                                <button class="password-toggle" type="button" aria-label="Mostrar password"
+                                <button class="password-toggle" type="button" aria-label="Mostrar palavra-passe"
                                         aria-controls="login-password">
                                     <svg data-password-show-icon viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                                         <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path>
@@ -80,17 +80,17 @@
                     <div class="form-alert" id="register-alert" role="alert" aria-live="polite"></div>
                     <div class="form-grid">
                         <div class="field">
-                            <label for="register-username">Username <span class="required-mark" aria-hidden="true">*</span></label>
+                            <label for="register-username">Utilizador <span class="required-mark" aria-hidden="true">*</span></label>
                             <input id="register-username" name="username" type="text" autocomplete="username"
                                    required aria-describedby="register-username-error">
                             <p class="field-error" id="register-username-error"></p>
                         </div>
                         <div class="field">
-                            <label for="register-password">Password <span class="required-mark" aria-hidden="true">*</span></label>
+                            <label for="register-password">Palavra-passe <span class="required-mark" aria-hidden="true">*</span></label>
                             <div class="password-input">
                                 <input id="register-password" name="password" type="password" autocomplete="new-password"
                                        required aria-describedby="register-password-error">
-                                <button class="password-toggle" type="button" aria-label="Mostrar password"
+                                <button class="password-toggle" type="button" aria-label="Mostrar palavra-passe"
                                         aria-controls="register-password">
                                     <svg data-password-show-icon viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                                         <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path>
@@ -133,8 +133,8 @@
                             <label for="register-role">Função <span class="required-mark" aria-hidden="true">*</span></label>
                             <select id="register-role" name="role" required aria-describedby="register-role-error">
                                 <option value="">Selecione uma função</option>
-                                <option value="client">Client</option>
-                                <option value="courier">Courier</option>
+                                <option value="client">Cliente</option>
+                                <option value="courier">Estafeta</option>
                                 <option value="staff">Staff</option>
                             </select>
                             <p class="field-error" id="register-role-error"></p>
@@ -225,14 +225,14 @@
             const hideIcon = toggle.querySelector('[data-password-hide-icon]');
 
             password.type = 'password';
-            toggle.setAttribute('aria-label', 'Mostrar password');
+            toggle.setAttribute('aria-label', 'Mostrar palavra-passe');
             showIcon.hidden = false;
             hideIcon.hidden = true;
 
             toggle.addEventListener('click', () => {
                 const isPasswordVisible = password.type === 'password';
                 password.type = isPasswordVisible ? 'text' : 'password';
-                toggle.setAttribute('aria-label', isPasswordVisible ? 'Ocultar password' : 'Mostrar password');
+                toggle.setAttribute('aria-label', isPasswordVisible ? 'Ocultar palavra-passe' : 'Mostrar palavra-passe');
                 showIcon.hidden = isPasswordVisible;
                 hideIcon.hidden = !isPasswordVisible;
             });

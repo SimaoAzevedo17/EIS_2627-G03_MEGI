@@ -194,7 +194,7 @@ $user = Auth::requirePageRole('courier');
 
         <section class="courier-section" aria-labelledby="courier-map-heading">
             <h3 class="section-heading" id="courier-map-heading">Mapa da rota</h3>
-            <p class="section-description" id="route-map-info">Paragens numeradas pela ordem sugerida (verde = recolha, vermelho = entrega). Trajeto por estrada calculado pelo OSRM.</p>
+            <p class="section-description" id="route-map-info">Paragens numeradas pela ordem sugerida (verde = recolha, vermelho = entrega, laranja = devolução à origem). Trajeto por estrada calculado pelo OSRM.</p>
             <div class="map-container" id="courier-map" role="region" aria-label="Mapa OpenStreetMap da rota do estafeta"></div>
         </section>
 

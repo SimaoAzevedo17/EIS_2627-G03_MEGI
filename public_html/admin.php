@@ -34,7 +34,7 @@ $user = Auth::requirePageRole('admin');
 
         <div class="dashboard-grid">
             <section class="dashboard-panel dashboard-panel-wide" aria-labelledby="kpi-heading">
-                <h3 class="section-heading" id="kpi-heading">KPIs operacionais</h3>
+                <h3 class="section-heading" id="kpi-heading">Indicadores operacionais</h3>
                 <p class="section-description">Calculados em tempo real a partir da base de dados.</p>
                 <div class="form-alert" id="kpi-alert" role="status" aria-live="polite"></div>
                 <div class="kpi-grid" id="kpi-grid"></div>

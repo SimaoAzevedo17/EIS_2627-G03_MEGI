@@ -15,6 +15,32 @@ class RouteDAO extends BaseDAO
         );
     }
 
+    /** Route with its vehicle capacity (no lock). */
+    public function findById(int $routeId): ?array
+    {
+        return $this->fetchOne(
+            "SELECT r.*, v.license_plate, t.max_weight_kg, t.max_volume_m3
+             FROM route r
+             JOIN vehicle v ON v.id = r.vehicle_id
+             JOIN vehicle_type t ON t.id = v.vehicle_type_id
+             WHERE r.id = ?",
+            [$routeId]
+        );
+    }
+
+    /** Active route of a courier with its vehicle capacity (no lock, used by WP3 dispatch). */
+    public function findActiveWithCapacity(int $courierId): ?array
+    {
+        return $this->fetchOne(
+            "SELECT r.id, t.max_weight_kg, t.max_volume_m3
+             FROM route r
+             JOIN vehicle v ON v.id = r.vehicle_id
+             JOIN vehicle_type t ON t.id = v.vehicle_type_id
+             WHERE r.courier_id = ? AND r.status = 'active'",
+            [$courierId]
+        );
+    }
+
     public function insert(int $courierId, int $vehicleId): int
     {
         $this->execute("INSERT INTO route (courier_id, vehicle_id, status) VALUES (?, ?, 'active')", [$courierId, $vehicleId]);
