@@ -28,7 +28,11 @@ async function loadCouriers() {
         couriers.forEach((courier) => {
             const row = UI.el('tr');
             const docs = UI.el('td');
-            docs.append(UI.docLink(courier.driving_license_doc, 'Carta'), ' · ', UI.docLink(courier.citizen_card_doc, 'CC'));
+            docs.append(
+                UI.docLink(courier.driving_license_doc, 'Carta'), ' · ', UI.docLink(courier.citizen_card_doc, 'CC'),
+                UI.el('div', `CC n.º ${courier.citizen_card_number || '—'} (válido até ${UI.date(courier.citizen_card_expiry)})`),
+                UI.el('div', `Carta n.º ${courier.driving_license_number || '—'}`)
+            );
             const actions = UI.el('div', null, 'approval-actions');
             actions.append(
                 UI.button('Aprovar', 'approval-button approval-button-approve', () => reviewCourier(courier, 'active')),

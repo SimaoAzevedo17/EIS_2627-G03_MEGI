@@ -7,7 +7,7 @@ Errors: `{ "error": "message" }` with HTTP 401 (not logged in), 403 (wrong role)
 |---|---|---|---|---|
 | POST | auth/login | – | username, password | clients, couriers, staff: starts the session; admin accounts are refused |
 | POST | auth/admin-login | – | username, password | administrator only (used by admin-login.html) |
-| POST | auth/register | – | form: username, password, email, name, phone, nif, role, driving_license, citizen_card | creates an account |
+| POST | auth/register | – | form: username, password, email, name, phone, nif, role, driving_license, citizen_card (+ citizen_card_number, citizen_card_expiry, driving_license_number for couriers) | creates an account |
 | POST | auth/logout | any | – | ends the session |
 | GET | auth/me | any | – | own data |
 | PUT | profile | any | name, email, phone, nif | edits own data |
@@ -16,6 +16,7 @@ Errors: `{ "error": "message" }` with HTTP 401 (not logged in), 403 (wrong role)
 | GET | pricing | – | – | current rates |
 | PUT | pricing | admin | base_fee, rate_km, rate_kg | changes the rates |
 | POST | pricing/quote | client | same as POST orders | price preview |
+| GET | product-categories | – | – | list of product categories (combo box) |
 | GET | orders | client | – | own orders |
 | POST | orders | client | origin_lat, origin_long, dest_lat, dest_long, products[] | creates an order (awaiting_payment) |
 | GET | orders/{id} | owner/courier/staff/admin | – | one order |
@@ -40,6 +41,7 @@ Errors: `{ "error": "message" }` with HTTP 401 (not logged in), 403 (wrong role)
 | GET | vehicles | courier/staff/admin | – | own vehicles (courier) or all |
 | POST | vehicles | courier | form: license_plate, vehicle_type_id, model, dates, insurance_doc, inspection_doc | new vehicle (pending) |
 | POST | vehicles/{id}/documents | courier | form: dates + new docs | back to pending |
+| DELETE | vehicles/{id} | courier | – | removes the vehicle (hidden if old routes use it) |
 | POST | vehicles/{id}/review | staff/admin | decision = approved/rejected | approval |
 | GET | vehicles/alerts | staff/admin | – | expired / expiring documents |
 | GET | users | staff/admin | role, status | accounts to review |

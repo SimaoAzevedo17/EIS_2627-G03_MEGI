@@ -19,6 +19,12 @@ let availableOrders = [];
 // ------------------------------------------------------------------ map
 const courierMap = PandaMap.create('courier-map');
 const routeLayer = L.featureGroup().addTo(courierMap);
+PandaMap.legend(courierMap, [
+    [PandaMap.COLORS.start, 'Início — a minha posição'],
+    [PandaMap.COLORS.origin, 'Recolha (origem da encomenda)'],
+    [PandaMap.COLORS.destination, 'Entrega (destino da encomenda)'],
+    [PandaMap.COLORS.return, 'Devolução à origem (RTO)']
+]);
 
 async function drawActiveRoute() {
     routeLayer.clearLayers();
@@ -28,14 +34,19 @@ async function drawActiveRoute() {
         return;
     }
     const start = activeRoute.start.map(Number);
-    L.circleMarker(start, { radius: 8, color: '#1d2939' }).addTo(routeLayer).bindPopup('A minha posição (última entrega)');
+    PandaMap.labelMarker(start, '▶', PandaMap.COLORS.start, 'Início').addTo(routeLayer)
+        .bindPopup('Início da rota — a minha posição (última entrega)');
     const points = [start];
+    const lastIndex = activeRoute.stops.length - 1;
     activeRoute.stops.forEach((stop, index) => {
         const latLng = [stop.lat, stop.long];
         const isPickup = stop.type === 'pickup';
         const isReturn = stop.type === 'return'; // WP4: parcel taken back to origin after an RTO
         const label = isPickup ? 'Recolha' : (isReturn ? 'Devolução à origem' : 'Entrega');
-        PandaMap.numberedMarker(latLng, index + 1, isPickup ? '#1e8449' : (isReturn ? '#d68910' : '#c0392b'))
+        const color = isPickup ? PandaMap.COLORS.origin : (isReturn ? PandaMap.COLORS.return : PandaMap.COLORS.destination);
+        // Always-visible label: what to do there and for which order; the last stop is marked as the end.
+        const text = `${label} #${stop.order_id}${index === lastIndex ? ' (fim)' : ''}`;
+        PandaMap.labelMarker(latLng, index + 1, color, text)
             .addTo(routeLayer)
             .bindPopup(`${index + 1}. ${label} da encomenda #${stop.order_id}`);
         points.push(latLng);
@@ -97,6 +108,22 @@ function docCell(date, state, path, label) {
     return cell;
 }
 
+async function removeVehicle(vehicle) {
+    const alert = document.querySelector('#new-vehicle-form .form-alert');
+    if (!window.confirm(`Remover o veículo ${vehicle.license_plate} (${vehicle.model})?`)) {
+        return;
+    }
+    try {
+        await Api.del(`vehicles/${vehicle.id}`);
+        UI.message(alert, `Veículo ${vehicle.license_plate} removido.`, 'success');
+        loadVehicles();
+        loadRoute();
+    } catch (error) {
+        UI.message(alert, error.message, 'error');
+        alert.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+}
+
 async function loadVehicles() {
     const vehicles = await Api.get('vehicles');
     vehiclesBody.replaceChildren();
@@ -105,11 +132,13 @@ async function loadVehicles() {
     if (vehicles.length === 0) {
         const row = UI.el('tr');
         const cell = UI.el('td', 'Ainda não registou veículos.');
-        cell.colSpan = 6;
+        cell.colSpan = 7;
         row.append(cell);
         vehiclesBody.append(row);
     }
     vehicles.forEach((v) => {
+        const actionsCell = UI.el('td');
+        actionsCell.append(UI.button('Remover', 'approval-button', () => removeVehicle(v)));
         const row = UI.el('tr');
         row.append(
             UI.el('td', v.license_plate),
@@ -117,7 +146,8 @@ async function loadVehicles() {
             UI.el('td', `${UI.number(v.max_weight_kg)} kg / ${UI.number(v.max_volume_m3, 3)} m³`),
             docCell(v.insurance_expiry_date, v.insurance_state, v.insurance_doc, 'doc.'),
             docCell(v.inspection_expiry_date, v.inspection_state, v.inspection_doc, 'doc.'),
-            UI.el('td', approvalLabels[v.approval_status])
+            UI.el('td', approvalLabels[v.approval_status]),
+            actionsCell
         );
         vehiclesBody.append(row);
         const option = new Option(`${v.license_plate} — ${v.model}`, v.id);

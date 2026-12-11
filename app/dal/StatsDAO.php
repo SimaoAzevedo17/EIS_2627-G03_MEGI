@@ -22,7 +22,7 @@ class StatsDAO extends BaseDAO
         return $this->fetchAll(
             "SELECT t.type_name, COUNT(v.id) AS total
              FROM vehicle_type t
-             LEFT JOIN vehicle v ON v.vehicle_type_id = t.id AND v.approval_status = 'approved'
+             LEFT JOIN vehicle v ON v.vehicle_type_id = t.id AND v.approval_status = 'approved' AND v.removed_at IS NULL
              GROUP BY t.id, t.type_name
              ORDER BY t.max_weight_kg"
         );

@@ -58,7 +58,7 @@ class VehicleService
     public function updateDocuments(int $vehicleId, int $courierId, array $data, ?array $insuranceDoc, ?array $inspectionDoc): array
     {
         $vehicle = $this->vehicles->findById($vehicleId);
-        if ($vehicle === null || (int) $vehicle['courier_id'] !== $courierId) {
+        if ($vehicle === null || (int) $vehicle['courier_id'] !== $courierId || $vehicle['removed_at'] !== null) {
             throw new ApiException('Veículo não encontrado.', 404);
         }
         if ($insuranceDoc === null && $inspectionDoc === null) {
@@ -72,6 +72,33 @@ class VehicleService
             $inspectionDoc ? FileStorage::saveUpload($inspectionDoc, 'docs') : null
         );
         return $this->vehicles->findById($vehicleId);
+    }
+
+    /**
+     * Courier removes a vehicle. A vehicle never used in a route is deleted;
+     * one used in old routes is only hidden, so the order history keeps its plate and model.
+     */
+    public function remove(int $vehicleId, int $courierId): void
+    {
+        $this->ownVehicle($vehicleId, $courierId);
+        if ($this->vehicles->hasRoutes($vehicleId)) {
+            $this->vehicles->markRemoved($vehicleId);
+        } else {
+            $this->vehicles->delete($vehicleId);
+        }
+    }
+
+    /** The courier's own vehicle, not removed and not in use by an active route (needed to remove it). */
+    private function ownVehicle(int $vehicleId, int $courierId): array
+    {
+        $vehicle = $this->vehicles->findById($vehicleId);
+        if ($vehicle === null || (int) $vehicle['courier_id'] !== $courierId || $vehicle['removed_at'] !== null) {
+            throw new ApiException('Veículo não encontrado.', 404);
+        }
+        if ($this->vehicles->isInActiveRoute($vehicleId)) {
+            throw new ApiException('Este veículo está a ser usado na sua rota ativa. Conclua ou cancele as encomendas da rota primeiro.', 409);
+        }
+        return $vehicle;
     }
 
     /** Expiry date sent by the courier: a valid date that has not passed yet. */

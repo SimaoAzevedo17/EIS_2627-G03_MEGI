@@ -13,6 +13,12 @@ class OrderService
         'cancelled'        => 'Cancelada',
     ];
 
+    /** Fixed list of product categories: the client picks one from a combo box. */
+    public const PRODUCT_CATEGORIES = [
+        'Documentos', 'Eletrónica', 'Alimentação e bebidas', 'Vestuário e calçado',
+        'Livros e papelaria', 'Casa e mobiliário', 'Peças e ferramentas', 'Outros',
+    ];
+
     private OrderDAO $orders;
     private ProductDAO $products;
 
@@ -39,7 +45,7 @@ class OrderService
         foreach ($products as $p) {
             $clean['products'][] = [
                 'description' => Validator::text($p['description'] ?? '', 'Descrição'),
-                'category'    => Validator::text($p['category'] ?? '', 'Categoria', 60),
+                'category'    => Validator::oneOf(trim((string) ($p['category'] ?? '')), self::PRODUCT_CATEGORIES, 'Categoria'),
                 'weight_kg'   => Validator::number($p['weight_kg'] ?? null, 'Peso', 0.01, 5000),
                 'volume_m3'   => Validator::number($p['volume_m3'] ?? null, 'Volume', 0.001, 30),
                 'quantity'    => Validator::integer($p['quantity'] ?? null, 'Quantidade'),

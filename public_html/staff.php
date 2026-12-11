@@ -10,7 +10,7 @@ $user = Auth::requirePageRole('staff');
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Painel PandaExpress para aprovar estafetas e veículos.">
     <title>Painel da Equipa | PandaExpress</title>
-    <link rel="stylesheet" href="style.css?v=5">
+    <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
     <header class="site-header">
@@ -86,7 +86,7 @@ $user = Auth::requirePageRole('staff');
              aria-labelledby="staff-couriers-tab" tabindex="0">
             <section class="dashboard-panel" aria-labelledby="courier-approvals-heading">
                 <h3 class="section-heading" id="courier-approvals-heading">Pedidos de aprovação de estafetas</h3>
-                <p class="section-description">Verifique a carta de condução e o cartão de cidadão antes de aprovar.</p>
+                <p class="section-description">Verifique a carta de condução e o cartão de cidadão (documentos e números) antes de aprovar.</p>
                 <div class="form-alert" id="courier-approvals-alert" role="status" aria-live="polite"></div>
                 <div class="data-table-wrapper">
                     <table class="data-table">
@@ -143,8 +143,8 @@ $user = Auth::requirePageRole('staff');
     <footer class="site-footer">
         <p>&copy; 2026 PandaExpress · Entregas com espírito de Natal</p>
     </footer>
-    <script src="js/api.js?v=5"></script>
-    <script src="js/profile.js?v=5"></script>
-    <script src="js/staff.js?v=5"></script>
+    <script src="js/api.js?v=8"></script>
+    <script src="js/profile.js?v=8"></script>
+    <script src="js/staff.js?v=8"></script>
 </body>
 </html>

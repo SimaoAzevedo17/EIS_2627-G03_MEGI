@@ -2,6 +2,12 @@
 /** BLL controller - client orders. */
 class OrderController
 {
+    /** Public list of product categories (combo box of the order form). */
+    public function categories(Request $request): void
+    {
+        Response::json(OrderService::PRODUCT_CATEGORIES);
+    }
+
     public function listMine(Request $request): void
     {
         $client = Auth::requireRole('client');

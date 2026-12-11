@@ -30,12 +30,12 @@ class VehicleDAO extends BaseDAO
 
     public function listByCourier(int $courierId): array
     {
-        return $this->fetchAll(self::SELECT . ' WHERE v.courier_id = ? ORDER BY v.created_at DESC', [$courierId]);
+        return $this->fetchAll(self::SELECT . ' WHERE v.courier_id = ? AND v.removed_at IS NULL ORDER BY v.created_at DESC', [$courierId]);
     }
 
     public function listAll(): array
     {
-        return $this->fetchAll(self::SELECT . ' ORDER BY v.approval_status = \'pending\' DESC, v.created_at DESC');
+        return $this->fetchAll(self::SELECT . ' WHERE v.removed_at IS NULL ORDER BY v.approval_status = \'pending\' DESC, v.created_at DESC');
     }
 
     /** Approved vehicles whose insurance and inspection are still valid today. */
@@ -43,6 +43,7 @@ class VehicleDAO extends BaseDAO
     {
         return $this->fetchAll(
             self::SELECT . " WHERE v.courier_id = ?
+                               AND v.removed_at IS NULL
                                AND v.approval_status = 'approved'
                                AND v.insurance_expiry_date >= CURDATE()
                                AND v.inspection_expiry_date >= CURDATE()
@@ -84,6 +85,29 @@ class VehicleDAO extends BaseDAO
         );
     }
 
+    /** True while an active route uses this vehicle (it can't be removed then). */
+    public function isInActiveRoute(int $id): bool
+    {
+        return $this->fetchOne("SELECT id FROM route WHERE vehicle_id = ? AND status = 'active'", [$id]) !== null;
+    }
+
+    /** True if any route (even an old one) used this vehicle. */
+    public function hasRoutes(int $id): bool
+    {
+        return $this->fetchOne('SELECT id FROM route WHERE vehicle_id = ? LIMIT 1', [$id]) !== null;
+    }
+
+    public function delete(int $id): void
+    {
+        $this->execute('DELETE FROM vehicle WHERE id = ?', [$id]);
+    }
+
+    /** Old routes point to the vehicle, so it is hidden instead of deleted (keeps the history). */
+    public function markRemoved(int $id): void
+    {
+        $this->execute('UPDATE vehicle SET removed_at = NOW() WHERE id = ?', [$id]);
+    }
+
     public function setApproval(int $id, string $status): void
     {
         $this->execute('UPDATE vehicle SET approval_status = ? WHERE id = ?', [$status, $id]);
@@ -93,8 +117,9 @@ class VehicleDAO extends BaseDAO
     public function listExpiringDocuments(): array
     {
         return $this->fetchAll(
-            self::SELECT . ' WHERE v.insurance_expiry_date  <= DATE_ADD(CURDATE(), INTERVAL 30 DAY)
-                              OR v.inspection_expiry_date <= DATE_ADD(CURDATE(), INTERVAL 30 DAY)
+            self::SELECT . ' WHERE v.removed_at IS NULL
+                               AND (v.insurance_expiry_date  <= DATE_ADD(CURDATE(), INTERVAL 30 DAY)
+                                 OR v.inspection_expiry_date <= DATE_ADD(CURDATE(), INTERVAL 30 DAY))
                              ORDER BY LEAST(v.insurance_expiry_date, v.inspection_expiry_date)'
         );
     }

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Inicie sessão ou crie uma conta na PandaExpress.">
     <title>Entrar e Registo | PandaExpress</title>
-    <link rel="stylesheet" href="style.css?v=5">
+    <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
     <header class="site-header">
@@ -139,19 +139,39 @@
                             </select>
                             <p class="field-error" id="register-role-error"></p>
                         </div>
-                        <div class="field field-full" id="courier-documents" hidden>
-                            <label for="register-driving-license">Carta de condução <span class="required-mark" aria-hidden="true">*</span></label>
-                            <input id="register-driving-license" name="driving_license" type="file"
+                        <div class="field field-full" id="courier-license-file" hidden>
+                            <label for="register-driving-license-file">Carta de condução <span class="required-mark" aria-hidden="true">*</span></label>
+                            <input id="register-driving-license-file" name="driving_license" type="file"
                                    accept="image/*,.pdf" data-conditional-required
-                                   aria-describedby="register-driving-license-error">
-                            <p class="field-error" id="register-driving-license-error"></p>
+                                   aria-describedby="register-driving-license-file-error">
+                            <p class="field-error" id="register-driving-license-file-error"></p>
                         </div>
-                        <div class="field field-full" id="courier-id-document" hidden>
-                            <label for="register-citizen-card">Cartão de Cidadão <span class="required-mark" aria-hidden="true">*</span></label>
-                            <input id="register-citizen-card" name="citizen_card" type="file"
+                        <div class="field field-full" id="courier-id-file" hidden>
+                            <label for="register-citizen-card-file">Cartão de Cidadão <span class="required-mark" aria-hidden="true">*</span></label>
+                            <input id="register-citizen-card-file" name="citizen_card" type="file"
                                    accept="image/*,.pdf" data-conditional-required
+                                   aria-describedby="register-citizen-card-file-error">
+                            <p class="field-error" id="register-citizen-card-file-error"></p>
+                        </div>
+                        <div class="field" id="courier-id-document" hidden>
+                            <label for="register-citizen-card">N.º do Cartão de Cidadão <span class="required-mark" aria-hidden="true">*</span></label>
+                            <input id="register-citizen-card" name="citizen_card_number" type="text" maxlength="20"
+                                   placeholder="12345678 9 ZZ1" autocomplete="off" data-conditional-required
                                    aria-describedby="register-citizen-card-error">
                             <p class="field-error" id="register-citizen-card-error"></p>
+                        </div>
+                        <div class="field" id="courier-id-expiry" hidden>
+                            <label for="register-citizen-card-expiry">Validade do Cartão de Cidadão <span class="required-mark" aria-hidden="true">*</span></label>
+                            <input id="register-citizen-card-expiry" name="citizen_card_expiry" type="date" data-conditional-required
+                                   aria-describedby="register-citizen-card-expiry-error">
+                            <p class="field-error" id="register-citizen-card-expiry-error"></p>
+                        </div>
+                        <div class="field" id="courier-documents" hidden>
+                            <label for="register-driving-license">N.º da carta de condução <span class="required-mark" aria-hidden="true">*</span></label>
+                            <input id="register-driving-license" name="driving_license_number" type="text" maxlength="20"
+                                   placeholder="P-1234567 8" autocomplete="off" data-conditional-required
+                                   aria-describedby="register-driving-license-error">
+                            <p class="field-error" id="register-driving-license-error"></p>
                         </div>
                         <div class="field field-full">
                             <button class="primary-button" type="submit">Criar conta</button>
@@ -166,7 +186,7 @@
         <p>&copy; 2026 PandaExpress · Entregas com espírito de Natal</p>
     </footer>
 
-    <script src="js/api.js?v=5"></script>
+    <script src="js/api.js?v=8"></script>
     <script>
         // Sprint 2: the forms now call the PHP API (auth/login and auth/register).
         async function login(form, alert) {

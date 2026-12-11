@@ -23,6 +23,7 @@ $router->add('PUT',  'pricing',       'PricingController', 'update');
 $router->add('POST', 'pricing/quote', 'PricingController', 'quote');
 
 // Client orders + payments (WP1, WP4)
+$router->add('GET',  'product-categories', 'OrderController', 'categories');
 $router->add('GET',  'orders',             'OrderController', 'listMine');
 $router->add('POST', 'orders',             'OrderController', 'create');
 $router->add('GET',  'orders/{id}',        'OrderController', 'show');
@@ -51,6 +52,7 @@ $router->add('GET',  'vehicle-types',          'VehicleController', 'types');
 $router->add('GET',  'vehicles',               'VehicleController', 'index');
 $router->add('POST', 'vehicles',               'VehicleController', 'create');
 $router->add('POST', 'vehicles/{id}/documents','VehicleController', 'updateDocuments');
+$router->add('DELETE', 'vehicles/{id}',        'VehicleController', 'remove');
 $router->add('POST', 'vehicles/{id}/review',   'VehicleController', 'review');
 $router->add('GET',  'vehicles/alerts',        'VehicleController', 'alerts');
 

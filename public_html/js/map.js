@@ -14,6 +14,37 @@ const PandaMap = {
         return map;
     },
 
+    COLORS: { origin: '#1e8449', destination: '#c0392b', return: '#d68910', start: '#1d2939', reference: '#69756d' },
+
+    /**
+     * Round marker with a short text inside ("O", "D", "1"...) and, if given, a label that is
+     * always visible next to it, so origin and destination can be told apart without clicking.
+     */
+    labelMarker(latLng, text, color, label) {
+        const marker = PandaMap.numberedMarker(latLng, text, color);
+        if (label) {
+            marker.bindTooltip(label, { permanent: true, direction: 'right', offset: [14, 0], className: 'map-stop-label' });
+        }
+        return marker;
+    },
+
+    /** Legend box in the corner of the map: items = [[color, text], ...]. */
+    legend(map, items) {
+        const control = L.control({ position: 'bottomleft' });
+        control.onAdd = () => {
+            const box = L.DomUtil.create('div', 'map-legend');
+            items.forEach(([color, text]) => {
+                const row = L.DomUtil.create('div', 'map-legend-item', box);
+                const dot = L.DomUtil.create('span', 'map-legend-dot', row);
+                dot.style.background = color;
+                row.append(text);
+            });
+            return box;
+        };
+        control.addTo(map);
+        return control;
+    },
+
     /** Numbered marker (1, 2, 3...) used for the stops of a route. */
     numberedMarker(latLng, number, color) {
         const icon = L.divIcon({

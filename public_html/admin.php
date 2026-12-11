@@ -10,7 +10,7 @@ $user = Auth::requirePageRole('admin');
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Painel de administração PandaExpress para gerir utilizadores e indicadores operacionais.">
     <title>Painel de Administração | PandaExpress</title>
-    <link rel="stylesheet" href="style.css?v=5">
+    <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
     <header class="site-header">
@@ -183,8 +183,8 @@ $user = Auth::requirePageRole('admin');
     <footer class="site-footer">
         <p>&copy; 2026 PandaExpress · Entregas com espírito de Natal</p>
     </footer>
-    <script src="js/api.js?v=5"></script>
-    <script src="js/profile.js?v=5"></script>
-    <script src="js/admin.js?v=5"></script>
+    <script src="js/api.js?v=8"></script>
+    <script src="js/profile.js?v=8"></script>
+    <script src="js/admin.js?v=8"></script>
 </body>
 </html>

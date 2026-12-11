@@ -10,7 +10,7 @@ $user = Auth::requirePageRole('client');
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Submeta e acompanhe encomendas na PandaExpress.">
     <title>Área de Cliente | PandaExpress</title>
-    <link rel="stylesheet" href="style.css?v=5">
+    <link rel="stylesheet" href="style.css?v=8">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
           integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 </head>
@@ -137,7 +137,7 @@ $user = Auth::requirePageRole('client');
 
         <section class="map-section" aria-labelledby="map-heading">
             <h3 class="section-heading" id="map-heading">Mapa de origem e destino</h3>
-            <p class="section-description">Clique no mapa para escolher a origem e depois o destino, ou escreva as coordenadas. O trajeto por estrada é calculado pelo OSRM.</p>
+            <p class="section-description">Clique no mapa para escolher a origem (O, verde) e depois o destino (D, vermelho), ou escreva as coordenadas. O trajeto por estrada é calculado pelo OSRM.</p>
             <div class="map-container" id="order-map" role="region" aria-label="Mapa OpenStreetMap da rota da encomenda"></div>
         </section>
         </div>
@@ -154,11 +154,12 @@ $user = Auth::requirePageRole('client');
         </section>
 
         <section class="courier-section" aria-labelledby="history-heading">
-            <h3 class="section-heading" id="history-heading">Histórico de encomendas concluídas</h3>
+            <h3 class="section-heading" id="history-heading">Histórico de encomendas</h3>
+            <p class="section-description">Encomendas concluídas, devolvidas ou canceladas. Carregue em "Ver detalhes" para ver os produtos, as datas, o estafeta e o comprovativo de entrega.</p>
             <div class="table-wrapper">
                 <table class="orders-table">
                     <thead>
-                        <tr><th scope="col">Encomenda</th><th scope="col">Destino</th><th scope="col">Data</th><th scope="col">Preço</th><th scope="col">Estado</th></tr>
+                        <tr><th scope="col">Encomenda</th><th scope="col">Produtos</th><th scope="col">Data</th><th scope="col">Preço</th><th scope="col">Estado</th><th scope="col">Detalhes</th></tr>
                     </thead>
                     <tbody id="history-body"></tbody>
                 </table>
@@ -173,9 +174,9 @@ $user = Auth::requirePageRole('client');
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
             integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-    <script src="js/api.js?v=5"></script>
-    <script src="js/map.js?v=5"></script>
-    <script src="js/profile.js?v=5"></script>
-    <script src="js/client.js?v=5"></script>
+    <script src="js/api.js?v=8"></script>
+    <script src="js/map.js?v=8"></script>
+    <script src="js/profile.js?v=8"></script>
+    <script src="js/client.js?v=8"></script>
 </body>
 </html>

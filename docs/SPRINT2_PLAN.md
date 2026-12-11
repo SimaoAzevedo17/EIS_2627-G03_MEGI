@@ -60,6 +60,7 @@ vehicle_type   (id PK, type_name UNIQUE, max_weight_kg, max_volume_m3)          
 user           (id PK, username UNIQUE, password_hash, email UNIQUE, name, phone, nif,
                 role ENUM(client,courier,staff,admin),
                 account_status ENUM(pending,active,rejected), driving_license_doc, citizen_card_doc,
+                citizen_card_number, citizen_card_expiry, driving_license_number,
                 created_at)
 vehicle        (id PK, courier_id FK user, vehicle_type_id FK, license_plate UNIQUE, model,
                 insurance_expiry_date, inspection_expiry_date, insurance_doc, inspection_doc,

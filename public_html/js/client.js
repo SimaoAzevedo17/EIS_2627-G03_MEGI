@@ -14,6 +14,7 @@ const ordersAlert = document.getElementById('orders-alert');
 const historyBody = document.getElementById('history-body');
 const numericPattern = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
 let productCount = 0;
+let productCategories = []; // fixed list from GET product-categories
 let pendingOrderData = null; // data of the last quote, sent when the client confirms
 
 /** The form changed after the quote: hide it, so the client must recalculate before confirming. */
@@ -27,7 +28,12 @@ function invalidateQuote() {
 // ------------------------------------------------------------------ map
 const orderMap = PandaMap.create('order-map');
 const routeLayer = L.featureGroup().addTo(orderMap);
-L.marker(PandaMap.FEUP).addTo(routeLayer).bindPopup('FEUP — localização de referência');
+PandaMap.legend(orderMap, [
+    [PandaMap.COLORS.origin, 'O — Origem (recolha)'],
+    [PandaMap.COLORS.destination, 'D — Destino (entrega)']
+]);
+L.circleMarker(PandaMap.FEUP, { radius: 6, color: PandaMap.COLORS.reference })
+    .addTo(routeLayer).bindPopup('FEUP — localização de referência');
 
 /** Click on the map: first click = origin, second click = destination. */
 let nextClickIsOrigin = true;
@@ -48,9 +54,9 @@ function formPoint(prefix) {
 
 async function drawRoute(origin, destination) {
     routeLayer.clearLayers();
-    L.marker(origin).addTo(routeLayer).bindPopup('Origem');
+    PandaMap.labelMarker(origin, 'O', PandaMap.COLORS.origin, 'Origem').addTo(routeLayer);
     if (destination) {
-        L.marker(destination).addTo(routeLayer).bindPopup('Destino');
+        PandaMap.labelMarker(destination, 'D', PandaMap.COLORS.destination, 'Destino').addTo(routeLayer);
         await PandaMap.drawRoute(orderMap, routeLayer, [origin, destination]);
     } else {
         orderMap.setView(origin, 14);
@@ -77,7 +83,7 @@ function addProduct() {
         </div>
         <div class="field">
             <label for="product-category-${index}">Categoria <span class="required-mark" aria-hidden="true">*</span></label>
-            <input id="product-category-${index}" name="category" type="text" required aria-describedby="product-category-error-${index}">
+            <select id="product-category-${index}" name="category" required aria-describedby="product-category-error-${index}"></select>
             <p class="field-error" id="product-category-error-${index}"></p>
         </div>
         <div class="field">
@@ -105,9 +111,27 @@ function addProduct() {
         entry.remove();
         invalidateQuote(); // products changed = new weight/volume = new price
     });
+    fillCategorySelect(entry.querySelector('[name="category"]'));
     productList.append(entry);
     invalidateQuote();
     UI.twoDecimals(entry.querySelector('[name="weight_kg"]'));
+}
+
+/** Puts the fixed categories in a combo box (keeps the current choice). */
+function fillCategorySelect(select) {
+    const current = select.value;
+    select.replaceChildren(new Option('Selecione a categoria', ''));
+    productCategories.forEach((category) => select.add(new Option(category, category)));
+    select.value = productCategories.includes(current) ? current : '';
+}
+
+async function loadCategories() {
+    try {
+        productCategories = await Api.get('product-categories');
+        productList.querySelectorAll('select[name="category"]').forEach(fillCategorySelect);
+    } catch (error) {
+        UI.message(orderAlert, 'Não foi possível carregar as categorias de produto.', 'error');
+    }
 }
 
 function validateField(field) {
@@ -141,7 +165,7 @@ function readOrderForm() {
         dest_long: Number(orderForm.elements.dest_long.value),
         products: Array.from(productList.querySelectorAll('.product-entry'), (entry) => ({
             description: entry.querySelector('[name="description"]').value.trim(),
-            category: entry.querySelector('[name="category"]').value.trim(),
+            category: entry.querySelector('[name="category"]').value,
             weight_kg: Number(entry.querySelector('[name="weight_kg"]').value),
             volume_m3: Number(entry.querySelector('[name="volume_m3"]').value),
             quantity: Number(entry.querySelector('[name="quantity"]').value)
@@ -270,6 +294,85 @@ function buildOrderCard(order) {
     return card;
 }
 
+const outcomeLabels = { deliver: 'Entregar ao destino', return: 'Devolver à origem' };
+
+/** All the details of a finished order: products, places, dates, courier, RTO and e-POD. */
+function buildOrderDetails(order) {
+    const box = UI.el('div', null, 'order-details');
+
+    const productsTable = UI.el('table', null, 'order-details-products');
+    const head = UI.el('tr');
+    ['Descrição', 'Categoria', 'Quantidade', 'Peso unit.', 'Volume unit.'].forEach((text) => {
+        const th = UI.el('th', text);
+        th.scope = 'col';
+        head.append(th);
+    });
+    const thead = UI.el('thead');
+    thead.append(head);
+    const tbody = UI.el('tbody');
+    order.products.forEach((p) => {
+        const tr = UI.el('tr');
+        tr.append(
+            UI.el('td', p.description),
+            UI.el('td', p.category),
+            UI.el('td', String(p.quantity)),
+            UI.el('td', `${UI.number(p.weight_kg)} kg`),
+            UI.el('td', `${UI.number(p.volume_m3, 3)} m³`)
+        );
+        tbody.append(tr);
+    });
+    productsTable.append(thead, tbody);
+    box.append(UI.el('h5', 'Produtos'), productsTable);
+
+    const info = [
+        ['Origem', `${UI.number(order.origin_lat, 5)}, ${UI.number(order.origin_long, 5)}`],
+        ['Destino', `${UI.number(order.dest_lat, 5)}, ${UI.number(order.dest_long, 5)}`],
+        ['Distância', `${UI.number(order.distance_km)} km`],
+        ['Peso declarado', `${UI.number(order.total_weight_kg)} kg`],
+        ['Volume total', `${UI.number(order.total_volume_m3, 3)} m³`]
+    ];
+    if (order.real_weight_kg !== null) {
+        info.push(['Peso real (repesagem)', `${UI.number(order.real_weight_kg)} kg`]);
+    }
+    info.push(['Preço pago', UI.euro(order.price)]);
+    if (order.rto_amount_due !== null) {
+        info.push(['Diferença RTO', UI.euro(order.rto_amount_due)]);
+        info.push(['Motivo da retenção', order.rto_reason || '—']);
+        if (order.rto_outcome) {
+            info.push(['Decisão', outcomeLabels[order.rto_outcome] || order.rto_outcome]);
+        }
+    }
+    if (order.courier_name) {
+        info.push(['Estafeta', order.courier_name]);
+        info.push(['Veículo', `${order.vehicle_model} — ${order.license_plate}`]);
+    }
+    info.push(['Criada em', UI.dateTime(order.created_at)]);
+    info.push(['Paga em', UI.dateTime(order.paid_at)]);
+    if (order.initiated_at) {
+        info.push(['Aceite em', UI.dateTime(order.initiated_at)]);
+    }
+    if (order.completed_at) {
+        info.push(['Concluída em', UI.dateTime(order.completed_at)]);
+    }
+    const list = UI.el('dl');
+    info.forEach(([label, value]) => list.append(UI.el('dt', label), UI.el('dd', value)));
+    box.append(UI.el('h5', 'Dados da encomenda'), list);
+
+    const actions = UI.el('div', null, 'approval-actions');
+    if (order.epod_signature) {
+        actions.append(UI.docLink(order.epod_signature, 'Ver assinatura (e-POD)'));
+    }
+    if (order.epod_photo) {
+        actions.append(UI.docLink(order.epod_photo, 'Ver fotografia (e-POD)'));
+    }
+    actions.append(UI.button('Ver no mapa', 'approval-button', () => {
+        activateTab(document.getElementById('client-order-tab'));
+        drawRoute([Number(order.origin_lat), Number(order.origin_long)], [Number(order.dest_lat), Number(order.dest_long)]);
+    }));
+    box.append(actions);
+    return box;
+}
+
 async function loadOrders() {
     try {
         const orders = await Api.get('orders');
@@ -281,16 +384,44 @@ async function loadOrders() {
         active.forEach((order) => ordersList.append(buildOrderCard(order)));
 
         historyBody.replaceChildren();
-        orders.filter((o) => ['completed', 'returned', 'cancelled'].includes(o.status)).forEach((order) => {
+        const finished = orders.filter((o) => ['completed', 'returned', 'cancelled'].includes(o.status));
+        if (finished.length === 0) {
+            const row = UI.el('tr');
+            const cell = UI.el('td', 'Ainda não tem encomendas no histórico.');
+            cell.colSpan = 6;
+            row.append(cell);
+            historyBody.append(row);
+        }
+        finished.forEach((order) => {
             const row = document.createElement('tr');
+            // Hidden row under the order with all its details (opened with "Ver detalhes").
+            const detailsRow = UI.el('tr', null, 'order-details-row');
+            const detailsCell = UI.el('td');
+            detailsCell.colSpan = 6;
+            detailsCell.append(buildOrderDetails(order));
+            detailsRow.append(detailsCell);
+            detailsRow.hidden = true;
+            detailsRow.id = `order-details-${order.id}`;
+
+            const toggle = UI.button('Ver detalhes', 'approval-button', () => {
+                detailsRow.hidden = !detailsRow.hidden;
+                toggle.textContent = detailsRow.hidden ? 'Ver detalhes' : 'Esconder detalhes';
+                toggle.setAttribute('aria-expanded', String(!detailsRow.hidden));
+            });
+            toggle.setAttribute('aria-expanded', 'false');
+            toggle.setAttribute('aria-controls', detailsRow.id);
+            const toggleCell = UI.el('td');
+            toggleCell.append(toggle);
+
             row.append(
                 UI.el('td', `#${order.id}`),
-                UI.el('td', `${UI.number(order.dest_lat, 4)}, ${UI.number(order.dest_long, 4)}`),
+                UI.el('td', order.products.map((p) => p.description).join(', ')),
                 UI.el('td', UI.date(order.completed_at || order.created_at)),
                 UI.el('td', UI.euro(order.price)),
-                UI.el('td', order.status_label, order.status === 'completed' ? 'order-status-completed' : '')
+                UI.el('td', order.status_label, order.status === 'completed' ? 'order-status-completed' : ''),
+                toggleCell
             );
-            historyBody.append(row);
+            historyBody.append(row, detailsRow);
         });
     } catch (error) {
         UI.message(ordersAlert, error.message, 'error');
@@ -306,6 +437,7 @@ const activateTab = UI.tabs('.dashboard-tab', (tab) => {
 
 document.getElementById('add-product').addEventListener('click', addProduct);
 addProduct();
+loadCategories();
 loadOrders();
 
 // Coming back from the payment gateway: client.php?payment=ok&order=12

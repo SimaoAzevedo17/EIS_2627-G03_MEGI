@@ -35,8 +35,11 @@ CREATE TABLE user (
     nif                 CHAR(9)      NOT NULL,
     role                ENUM('client','courier','staff','admin') NOT NULL,
     account_status      ENUM('pending','active','rejected') NOT NULL DEFAULT 'pending',
-    driving_license_doc VARCHAR(255) NULL,
-    citizen_card_doc    VARCHAR(255) NULL,
+    driving_license_doc    VARCHAR(255) NULL,  -- couriers only: uploaded driving licence file
+    citizen_card_doc       VARCHAR(255) NULL,  -- couriers only: uploaded Cartão de Cidadão file
+    citizen_card_number    VARCHAR(20) NULL,   -- couriers only: Cartão de Cidadão number
+    citizen_card_expiry    DATE NULL,          -- couriers only: Cartão de Cidadão expiry date
+    driving_license_number VARCHAR(20) NULL,   -- couriers only: carta de condução number
     created_at          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
@@ -54,6 +57,7 @@ CREATE TABLE vehicle (
     insurance_doc          VARCHAR(255) NULL,
     inspection_doc         VARCHAR(255) NULL,
     approval_status        ENUM('pending','approved','rejected') NOT NULL DEFAULT 'pending',
+    removed_at             DATETIME NULL,      -- removed by the courier but kept because old routes use it
     created_at             DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_vehicle_courier FOREIGN KEY (courier_id)      REFERENCES user(id),
     CONSTRAINT fk_vehicle_type    FOREIGN KEY (vehicle_type_id) REFERENCES vehicle_type(id)
@@ -179,17 +183,17 @@ INSERT INTO vehicle_type (id, type_name, max_weight_kg, max_volume_m3) VALUES
 (3, 'Carrinha',   1000, 8.000),
 (4, 'Camião',     5000, 30.000);
 
-INSERT INTO user (id, username, password_hash, email, name, phone, nif, role, account_status, created_at) VALUES
-(1,  'admin',    '$2y$10$GRpSuusOim6P5NQKQlLdnOADvGenech5l6USBfW0eftdZt17uNxce', 'admin@pandaexpress.pt',    'Alexandre Pereira',  '220000000', '500000001', 'admin',   'active',  DATE_SUB(NOW(), INTERVAL 200 DAY)),
-(2,  's_sofia',    '$2y$10$GRpSuusOim6P5NQKQlLdnOADvGenech5l6USBfW0eftdZt17uNxce', 'staff@pandaexpress.pt',    'Sofia Martins',      '910000002', '200000002', 'staff',   'active',  DATE_SUB(NOW(), INTERVAL 190 DAY)),
-(3,  's_tiago',    '$2y$10$GRpSuusOim6P5NQKQlLdnOADvGenech5l6USBfW0eftdZt17uNxce', 'tiago@pandaexpress.pt',    'Tiago Lopes',        '910000003', '200000003', 'staff',   'pending', DATE_SUB(NOW(), INTERVAL 2 DAY)),
-(4,  'c_ana',  '$2y$10$GRpSuusOim6P5NQKQlLdnOADvGenech5l6USBfW0eftdZt17uNxce', 'ana.costa@example.pt',     'Ana Costa',          '920000004', '200000004', 'client',  'active',  DATE_SUB(NOW(), INTERVAL 180 DAY)),
-(5,  'c_bruno',    '$2y$10$GRpSuusOim6P5NQKQlLdnOADvGenech5l6USBfW0eftdZt17uNxce', 'bruno.silva@example.pt',   'Bruno Silva',        '920000005', '200000005', 'client',  'active',  DATE_SUB(NOW(), INTERVAL 170 DAY)),
-(6,  'c_catarina', '$2y$10$GRpSuusOim6P5NQKQlLdnOADvGenech5l6USBfW0eftdZt17uNxce', 'catarina.r@example.pt',    'Catarina Rocha',     '920000006', '200000006', 'client',  'active',  DATE_SUB(NOW(), INTERVAL 150 DAY)),
-(7,  'e_carlos',  '$2y$10$GRpSuusOim6P5NQKQlLdnOADvGenech5l6USBfW0eftdZt17uNxce', 'carlos.m@pandaexpress.pt', 'Carlos Mendes',      '930000007', '200000007', 'courier', 'active',  DATE_SUB(NOW(), INTERVAL 185 DAY)),
-(8,  'e_diana',    '$2y$10$GRpSuusOim6P5NQKQlLdnOADvGenech5l6USBfW0eftdZt17uNxce', 'diana.f@pandaexpress.pt',  'Diana Ferreira',     '930000008', '200000008', 'courier', 'active',  DATE_SUB(NOW(), INTERVAL 175 DAY)),
-(9,  'e_eduardo',  '$2y$10$GRpSuusOim6P5NQKQlLdnOADvGenech5l6USBfW0eftdZt17uNxce', 'eduardo.s@pandaexpress.pt','Eduardo Sousa',      '930000009', '200000009', 'courier', 'active',  DATE_SUB(NOW(), INTERVAL 130 DAY)),
-(10, 'e_fabio',    '$2y$10$GRpSuusOim6P5NQKQlLdnOADvGenech5l6USBfW0eftdZt17uNxce', 'fabio.n@pandaexpress.pt',  'Fábio Nunes',        '930000010', '200000010', 'courier', 'pending', DATE_SUB(NOW(), INTERVAL 1 DAY));
+INSERT INTO user (id, username, password_hash, email, name, phone, nif, role, account_status, citizen_card_number, citizen_card_expiry, driving_license_number, created_at) VALUES
+(1,  'admin',    '$2y$10$GRpSuusOim6P5NQKQlLdnOADvGenech5l6USBfW0eftdZt17uNxce', 'admin@pandaexpress.pt',    'Alexandre Pereira',  '220000000', '500000001', 'admin',   'active',  NULL, NULL, NULL, DATE_SUB(NOW(), INTERVAL 200 DAY)),
+(2,  's_sofia',    '$2y$10$GRpSuusOim6P5NQKQlLdnOADvGenech5l6USBfW0eftdZt17uNxce', 'staff@pandaexpress.pt',    'Sofia Martins',      '910000002', '200000002', 'staff',   'active',  NULL, NULL, NULL, DATE_SUB(NOW(), INTERVAL 190 DAY)),
+(3,  's_tiago',    '$2y$10$GRpSuusOim6P5NQKQlLdnOADvGenech5l6USBfW0eftdZt17uNxce', 'tiago@pandaexpress.pt',    'Tiago Lopes',        '910000003', '200000003', 'staff',   'pending', NULL, NULL, NULL, DATE_SUB(NOW(), INTERVAL 2 DAY)),
+(4,  'c_ana',  '$2y$10$GRpSuusOim6P5NQKQlLdnOADvGenech5l6USBfW0eftdZt17uNxce', 'ana.costa@example.pt',     'Ana Costa',          '920000004', '200000004', 'client',  'active',  NULL, NULL, NULL, DATE_SUB(NOW(), INTERVAL 180 DAY)),
+(5,  'c_bruno',    '$2y$10$GRpSuusOim6P5NQKQlLdnOADvGenech5l6USBfW0eftdZt17uNxce', 'bruno.silva@example.pt',   'Bruno Silva',        '920000005', '200000005', 'client',  'active',  NULL, NULL, NULL, DATE_SUB(NOW(), INTERVAL 170 DAY)),
+(6,  'c_catarina', '$2y$10$GRpSuusOim6P5NQKQlLdnOADvGenech5l6USBfW0eftdZt17uNxce', 'catarina.r@example.pt',    'Catarina Rocha',     '920000006', '200000006', 'client',  'active',  NULL, NULL, NULL, DATE_SUB(NOW(), INTERVAL 150 DAY)),
+(7,  'e_carlos',  '$2y$10$GRpSuusOim6P5NQKQlLdnOADvGenech5l6USBfW0eftdZt17uNxce', 'carlos.m@pandaexpress.pt', 'Carlos Mendes',      '930000007', '200000007', 'courier', 'active',  '12345678 9 ZZ1', DATE_ADD(CURDATE(), INTERVAL 900 DAY), 'P-1234567 8', DATE_SUB(NOW(), INTERVAL 185 DAY)),
+(8,  'e_diana',    '$2y$10$GRpSuusOim6P5NQKQlLdnOADvGenech5l6USBfW0eftdZt17uNxce', 'diana.f@pandaexpress.pt',  'Diana Ferreira',     '930000008', '200000008', 'courier', 'active',  '23456789 0 ZY2', DATE_ADD(CURDATE(), INTERVAL 1500 DAY), 'P-2345678 9', DATE_SUB(NOW(), INTERVAL 175 DAY)),
+(9,  'e_eduardo',  '$2y$10$GRpSuusOim6P5NQKQlLdnOADvGenech5l6USBfW0eftdZt17uNxce', 'eduardo.s@pandaexpress.pt','Eduardo Sousa',      '930000009', '200000009', 'courier', 'active',  '34567890 1 ZX3', DATE_ADD(CURDATE(), INTERVAL 40 DAY), 'P-3456789 0', DATE_SUB(NOW(), INTERVAL 130 DAY)),
+(10, 'e_fabio',    '$2y$10$GRpSuusOim6P5NQKQlLdnOADvGenech5l6USBfW0eftdZt17uNxce', 'fabio.n@pandaexpress.pt',  'Fábio Nunes',        '930000010', '200000010', 'courier', 'pending', '45678901 2 ZW4', DATE_ADD(CURDATE(), INTERVAL 2000 DAY), 'P-4567890 1', DATE_SUB(NOW(), INTERVAL 1 DAY));
 
 INSERT INTO vehicle (id, courier_id, vehicle_type_id, license_plate, model, insurance_expiry_date, inspection_expiry_date, approval_status, created_at) VALUES
 (1, 7,  3, 'AA-00-AA', 'Renault Kangoo',  DATE_ADD(CURDATE(), INTERVAL 200 DAY), DATE_ADD(CURDATE(), INTERVAL 150 DAY), 'approved', DATE_SUB(NOW(), INTERVAL 180 DAY)),
@@ -242,27 +246,27 @@ INSERT INTO orders (id, client_id, route_id, origin_lat, origin_long, dest_lat, 
 (21, 4, 15, 41.1579, -8.6291, 41.1693, -8.6064, 2.97, 25, 0.1, 35, 11.19, 14.19, 4.19, 'Peso real (35.00 kg) superior ao declarado (25.00 kg). Diferença de tarifa 3.00 € + ajuste de distância (RTO) 1.19 €.', 'rto_hold', 'in_progress', 0, NULL, DATE_SUB(NOW(), INTERVAL 3 HOUR), DATE_ADD(DATE_SUB(NOW(), INTERVAL 3 HOUR), INTERVAL 5 MINUTE), DATE_ADD(DATE_SUB(NOW(), INTERVAL 3 HOUR), INTERVAL 20 MINUTE), NULL);
 
 INSERT INTO product (order_id, description, category, weight_kg, volume_m3, quantity) VALUES
-(1, 'Caixa pequena', 'Mercadorias', 2, 0.01, 2),
+(1, 'Caixa pequena', 'Outros', 2, 0.01, 2),
 (2, 'Envelope de documentos', 'Documentos', 0.5, 0.002, 1),
-(3, 'Caixa pequena', 'Mercadorias', 2, 0.01, 1),
-(4, 'Peças auto', 'Mercadorias', 25, 0.1, 4),
-(5, 'Cadeira', 'Mobiliário', 12, 0.2, 2),
+(3, 'Caixa pequena', 'Outros', 2, 0.01, 1),
+(4, 'Peças auto', 'Peças e ferramentas', 25, 0.1, 4),
+(5, 'Cadeira', 'Casa e mobiliário', 12, 0.2, 2),
 (6, 'Envelope de documentos', 'Documentos', 0.5, 0.002, 3),
-(7, 'Livros', 'Livros', 4, 0.02, 1),
-(8, 'Peças auto', 'Mercadorias', 25, 0.1, 6),
-(9, 'Cabaz de Natal', 'Alimentar', 8, 0.05, 3),
-(10, 'Caixa pequena', 'Mercadorias', 2, 0.01, 1),
+(7, 'Livros', 'Livros e papelaria', 4, 0.02, 1),
+(8, 'Peças auto', 'Peças e ferramentas', 25, 0.1, 6),
+(9, 'Cabaz de Natal', 'Alimentação e bebidas', 8, 0.05, 3),
+(10, 'Caixa pequena', 'Outros', 2, 0.01, 1),
 (11, 'Monitor', 'Eletrónica', 6, 0.06, 1),
-(12, 'Cadeira', 'Mobiliário', 12, 0.2, 3),
-(13, 'Cabaz de Natal', 'Alimentar', 8, 0.05, 2),
-(14, 'Caixa pequena', 'Mercadorias', 2, 0.01, 1),
-(15, 'Livros', 'Livros', 4, 0.02, 1),
-(16, 'Caixa pequena', 'Mercadorias', 2, 0.01, 2),
+(12, 'Cadeira', 'Casa e mobiliário', 12, 0.2, 3),
+(13, 'Cabaz de Natal', 'Alimentação e bebidas', 8, 0.05, 2),
+(14, 'Caixa pequena', 'Outros', 2, 0.01, 1),
+(15, 'Livros', 'Livros e papelaria', 4, 0.02, 1),
+(16, 'Caixa pequena', 'Outros', 2, 0.01, 2),
 (17, 'Monitor', 'Eletrónica', 6, 0.06, 1),
 (18, 'Envelope de documentos', 'Documentos', 0.5, 0.002, 1),
-(19, 'Cabaz de Natal', 'Alimentar', 8, 0.05, 2),
-(20, 'Peças auto', 'Mercadorias', 25, 0.1, 2),
-(21, 'Peças auto', 'Mercadorias', 25, 0.1, 1);
+(19, 'Cabaz de Natal', 'Alimentação e bebidas', 8, 0.05, 2),
+(20, 'Peças auto', 'Peças e ferramentas', 25, 0.1, 2),
+(21, 'Peças auto', 'Peças e ferramentas', 25, 0.1, 1);
 
 INSERT INTO payment (order_id, purpose, amount, gateway_ref, status, created_at, paid_at) VALUES
 (1, 'order', 5.42, 'demo_pi_1', 'paid', DATE_SUB(NOW(), INTERVAL 4083 HOUR), DATE_ADD(DATE_SUB(NOW(), INTERVAL 4083 HOUR), INTERVAL 5 MINUTE)),

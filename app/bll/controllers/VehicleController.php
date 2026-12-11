@@ -29,6 +29,13 @@ class VehicleController
         ));
     }
 
+    public function remove(Request $request): void
+    {
+        $courier = Auth::requireRole('courier');
+        (new VehicleService())->remove($request->param('id'), $courier['id']);
+        Response::json(['message' => 'Veículo removido.']);
+    }
+
     public function review(Request $request): void
     {
         Auth::requireRole('staff', 'admin');

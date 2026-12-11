@@ -10,7 +10,7 @@ $user = Auth::requirePageRole('courier');
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Painel de estafeta PandaExpress para gerir entregas, rotas e provas de entrega.">
     <title>Painel do Estafeta | PandaExpress</title>
-    <link rel="stylesheet" href="style.css?v=5">
+    <link rel="stylesheet" href="style.css?v=8">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
           integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 </head>
@@ -74,6 +74,26 @@ $user = Auth::requirePageRole('courier');
                                aria-describedby="profile-nif-error">
                         <p class="field-error" id="profile-nif-error"></p>
                     </div>
+                    <div class="field">
+                        <label for="profile-cc-number">N.º do Cartão de Cidadão <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input id="profile-cc-number" name="citizen_card_number" type="text" maxlength="20"
+                               placeholder="12345678 9 ZZ1" autocomplete="off" required readonly
+                               aria-describedby="profile-cc-number-error">
+                        <p class="field-error" id="profile-cc-number-error"></p>
+                    </div>
+                    <div class="field">
+                        <label for="profile-cc-expiry">Validade do Cartão de Cidadão <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input id="profile-cc-expiry" name="citizen_card_expiry" type="date" required readonly
+                               aria-describedby="profile-cc-expiry-error">
+                        <p class="field-error" id="profile-cc-expiry-error"></p>
+                    </div>
+                    <div class="field">
+                        <label for="profile-driving-license">N.º da carta de condução <span class="required-mark" aria-hidden="true">*</span></label>
+                        <input id="profile-driving-license" name="driving_license_number" type="text" maxlength="20"
+                               placeholder="P-1234567 8" autocomplete="off" required readonly
+                               aria-describedby="profile-driving-license-error">
+                        <p class="field-error" id="profile-driving-license-error"></p>
+                    </div>
                     <div class="field field-full profile-actions">
                         <button class="primary-button" type="button" data-profile-edit>Alterar</button>
                         <button class="primary-button" type="submit" data-profile-save hidden>Guardar</button>
@@ -92,7 +112,7 @@ $user = Auth::requirePageRole('courier');
             <div class="table-wrapper">
                 <table class="data-table">
                     <thead>
-                        <tr><th scope="col">Matrícula</th><th scope="col">Veículo</th><th scope="col">Capacidade (kg / m³)</th><th scope="col">Seguro</th><th scope="col">Inspeção</th><th scope="col">Estado</th></tr>
+                        <tr><th scope="col">Matrícula</th><th scope="col">Veículo</th><th scope="col">Capacidade (kg / m³)</th><th scope="col">Seguro</th><th scope="col">Inspeção</th><th scope="col">Estado</th><th scope="col">Ações</th></tr>
                     </thead>
                     <tbody id="courier-vehicles-list"></tbody>
                 </table>
@@ -249,9 +269,9 @@ $user = Auth::requirePageRole('courier');
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
             integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-    <script src="js/api.js?v=5"></script>
-    <script src="js/map.js?v=5"></script>
-    <script src="js/profile.js?v=5"></script>
-    <script src="js/courier.js?v=5"></script>
+    <script src="js/api.js?v=8"></script>
+    <script src="js/map.js?v=8"></script>
+    <script src="js/profile.js?v=8"></script>
+    <script src="js/courier.js?v=8"></script>
 </body>
 </html>

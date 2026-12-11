@@ -65,6 +65,10 @@ class AuthService
             if ($drivingLicense === null || $citizenCard === null) {
                 throw new ApiException('Os estafetas devem enviar a carta de condução e o cartão de cidadão.', 422);
             }
+            // Couriers also give the CC number + expiry and the driving licence number.
+            $user['citizen_card_number']    = Validator::citizenCard($data['citizen_card_number'] ?? '');
+            $user['citizen_card_expiry']    = Validator::futureDate($data['citizen_card_expiry'] ?? '', 'Validade do Cartão de Cidadão');
+            $user['driving_license_number'] = Validator::drivingLicense($data['driving_license_number'] ?? '');
             $user['driving_license_doc'] = FileStorage::saveUpload($drivingLicense, 'docs');
             $user['citizen_card_doc'] = FileStorage::saveUpload($citizenCard, 'docs');
         }
@@ -86,7 +90,16 @@ class AuthService
         if ($this->users->usernameOrEmailTaken($current['username'], $email, $userId)) {
             throw new ApiException('Esse email já está a ser usado por outra conta.', 409);
         }
+        if ($current['role'] === 'courier') {
+            // Couriers also keep their Cartão de Cidadão (number + expiry) and driving licence number up to date.
+            $citizenCard    = Validator::citizenCard($data['citizen_card_number'] ?? '');
+            $citizenExpiry  = Validator::futureDate($data['citizen_card_expiry'] ?? '', 'Validade do Cartão de Cidadão');
+            $drivingLicense = Validator::drivingLicense($data['driving_license_number'] ?? '');
+        }
         $this->users->updateProfile($userId, $name, $email, $phone, $nif);
+        if ($current['role'] === 'courier') {
+            $this->users->updateCourierDocuments($userId, $citizenCard, $citizenExpiry, $drivingLicense);
+        }
         $_SESSION['user']['name'] = $name;
         return $this->users->findById($userId);
     }

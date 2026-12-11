@@ -4,13 +4,15 @@
  * Files use ";" as separator (Excel PT default); "," is also accepted on import.
  *
  * Import and export use the same formats (first line = header with these names):
- *   users:    username;password;email;name;phone;nif;role;account_status
+ *   users:    username;password;email;name;phone;nif;role;account_status;citizen_card_number;citizen_card_expiry;driving_license_number
+ *             (the last three are required for couriers and ignored for the other roles)
  *             (the export writes "password_hash" instead of "password": passwords are only stored encrypted;
  *              the import accepts either column)
  *   staff:    same as users (role is always staff)
  *   vehicles: courier_username;type_name;license_plate;model;insurance_expiry_date;inspection_expiry_date;approval_status
  *   orders:   order_ref;client_username;origin_lat;origin_long;dest_lat;dest_long;description;category;weight_kg;volume_m3;quantity;paid
  *             one line per product; lines with the same order_ref are one order (order_ref is optional)
+ *             category must be one of OrderService::PRODUCT_CATEGORIES (Documentos, Eletrónica, Alimentação e bebidas, ...)
  *
  * Each row (or order) is saved on its own. Rows with errors are skipped and reported.
  */
@@ -117,6 +119,11 @@ class CsvService
             'role'     => $role,
             'account_status' => Validator::oneOf($row['account_status'] ?? 'active', ['pending', 'active', 'rejected'], 'account_status'),
         ];
+        if ($role === 'courier') {
+            $user['citizen_card_number']    = Validator::citizenCard($row['citizen_card_number'] ?? '');
+            $user['citizen_card_expiry']    = Validator::date($row['citizen_card_expiry'] ?? '', 'citizen_card_expiry');
+            $user['driving_license_number'] = Validator::drivingLicense($row['driving_license_number'] ?? '');
+        }
         if ($users->usernameOrEmailTaken($user['username'], $user['email'])) {
             throw new ApiException("utilizador ou email já existe ({$user['username']}).");
         }

@@ -80,7 +80,7 @@ class DispatchOfferDAO extends BaseDAO
              JOIN vehicle v      ON v.courier_id = u.id
              JOIN vehicle_type t ON t.id = v.vehicle_type_id
              WHERE u.role = 'courier' AND u.account_status = 'active'
-               AND v.approval_status = 'approved'
+               AND v.approval_status = 'approved' AND v.removed_at IS NULL
                AND v.insurance_expiry_date >= CURDATE() AND v.inspection_expiry_date >= CURDATE()
                AND t.max_weight_kg >= ? AND t.max_volume_m3 >= ?",
             [$weightKg, $volumeM3]

@@ -3,7 +3,8 @@
 class UserDAO extends BaseDAO
 {
     private const PUBLIC_COLUMNS = 'id, username, email, name, phone, nif, role, account_status,
-                                    driving_license_doc, citizen_card_doc, created_at';
+                                    driving_license_doc, citizen_card_doc,
+                                    citizen_card_number, citizen_card_expiry, driving_license_number, created_at';
 
     public function findById(int $id): ?array
     {
@@ -29,10 +30,12 @@ class UserDAO extends BaseDAO
     {
         $this->execute(
             'INSERT INTO user (username, password_hash, email, name, phone, nif, role, account_status,
-                               driving_license_doc, citizen_card_doc)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                               driving_license_doc, citizen_card_doc,
+                               citizen_card_number, citizen_card_expiry, driving_license_number)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [$u['username'], $u['password_hash'], $u['email'], $u['name'], $u['phone'], $u['nif'],
-             $u['role'], $u['account_status'], $u['driving_license_doc'] ?? null, $u['citizen_card_doc'] ?? null]
+             $u['role'], $u['account_status'], $u['driving_license_doc'] ?? null, $u['citizen_card_doc'] ?? null,
+             $u['citizen_card_number'] ?? null, $u['citizen_card_expiry'] ?? null, $u['driving_license_number'] ?? null]
         );
         return (int) $this->db->lastInsertId();
     }
@@ -42,6 +45,14 @@ class UserDAO extends BaseDAO
         $this->execute(
             'UPDATE user SET name = ?, email = ?, phone = ?, nif = ? WHERE id = ?',
             [$name, $email, $phone, $nif, $id]
+        );
+    }
+
+    public function updateCourierDocuments(int $id, string $citizenCard, string $citizenExpiry, string $drivingLicense): void
+    {
+        $this->execute(
+            'UPDATE user SET citizen_card_number = ?, citizen_card_expiry = ?, driving_license_number = ? WHERE id = ?',
+            [$citizenCard, $citizenExpiry, $drivingLicense, $id]
         );
     }
 
@@ -74,7 +85,8 @@ class UserDAO extends BaseDAO
     public function listForExport(?string $role = null): array
     {
         return $this->fetchAll(
-            'SELECT username, password_hash, email, name, phone, nif, role, account_status
+            'SELECT username, password_hash, email, name, phone, nif, role, account_status,
+                    citizen_card_number, citizen_card_expiry, driving_license_number
              FROM user WHERE (? IS NULL OR role = ?) ORDER BY id',
             [$role, $role]
         );

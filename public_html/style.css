@@ -1824,3 +1824,80 @@ select:focus-visible,
     font-size: 0.85rem;
     color: #6b5a2e;
 }
+
+/* Client history: details of an order (opened with "Ver detalhes") */
+.orders-table .order-details-row td {
+    white-space: normal;
+    background: #f5faf7;
+}
+
+.order-details h5 {
+    margin: 0.25rem 0 0.5rem;
+    color: var(--primary);
+    font-size: 0.95rem;
+}
+
+.order-details dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.3rem 1.25rem;
+    margin: 0 0 1rem;
+}
+
+.order-details dt {
+    font-weight: 600;
+}
+
+.order-details dd {
+    margin: 0;
+}
+
+.order-details-products {
+    width: 100%;
+    margin-bottom: 1rem;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+}
+
+.order-details-products th,
+.order-details-products td {
+    padding: 0.4rem 0.6rem;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+}
+
+.order-details .approval-actions {
+    align-items: center;
+}
+
+/* Maps: legend and always-visible labels next to the markers (origin / destination / stops) */
+.map-legend {
+    padding: 0.5rem 0.7rem;
+    border-radius: 8px;
+    background: rgba(255, 254, 250, 0.95);
+    box-shadow: 0 1px 5px rgba(0, 0, 0, 0.3);
+    color: var(--text);
+    font-size: 0.8rem;
+    line-height: 1.5;
+}
+
+.map-legend-item {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.map-legend-dot {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+
+.leaflet-tooltip.map-stop-label {
+    padding: 0.15rem 0.45rem;
+    font-weight: 700;
+    font-size: 0.78rem;
+}

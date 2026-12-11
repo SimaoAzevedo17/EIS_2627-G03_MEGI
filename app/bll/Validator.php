@@ -62,6 +62,40 @@ class Validator
         return $value;
     }
 
+    /**
+     * Cartão de Cidadão number, e.g. "12345678 9 ZZ1" (the 8-digit civil ID number alone is also accepted).
+     * Saved in upper case with single spaces.
+     */
+    public static function citizenCard(mixed $value): string
+    {
+        $value = strtoupper(preg_replace('/\s+/', '', (string) $value));
+        // 8 digits, optionally followed by the check digit and the version (e.g. ZZ1)
+        if (!preg_match('/^(\d{8})(?:(\d)([A-Z0-9]{2}\d)?)?$/', $value, $m)) {
+            throw new ApiException('O número do Cartão de Cidadão deve ter o formato 12345678 9 ZZ1.', 422);
+        }
+        return implode(' ', array_filter(array_slice($m, 1), fn ($part) => $part !== ''));
+    }
+
+    /** Portuguese driving licence number, e.g. "P-1234567 8" (letters, digits, "-" and spaces). */
+    public static function drivingLicense(mixed $value): string
+    {
+        $value = strtoupper(trim(preg_replace('/\s+/', ' ', (string) $value)));
+        if (!preg_match('/^[A-Z]{1,3}-?\s?\d{5,9}(\s?\d)?$/', $value)) {
+            throw new ApiException('O número da carta de condução deve ter o formato P-1234567 8.', 422);
+        }
+        return $value;
+    }
+
+    /** Expiry date of a document: a valid date that has not passed yet. */
+    public static function futureDate(mixed $value, string $label): string
+    {
+        $date = self::date($value, $label);
+        if ($date < date('Y-m-d')) {
+            throw new ApiException("O campo \"$label\" não pode ser uma data já passada.", 422);
+        }
+        return $date;
+    }
+
     public static function date(mixed $value, string $label): string
     {
         $date = DateTime::createFromFormat('Y-m-d', (string) $value);
