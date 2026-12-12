@@ -10,7 +10,7 @@ $user = Auth::requirePageRole('staff');
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Painel PandaExpress para aprovar estafetas e veículos.">
     <title>Painel da Equipa | PandaExpress</title>
-    <link rel="stylesheet" href="style.css?v=8">
+    <link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
     <header class="site-header">
@@ -80,6 +80,7 @@ $user = Auth::requirePageRole('staff');
                     </div>
                 </div>
             </form>
+            <?php require __DIR__ . '/password-change-form.php'; ?>
         </section>
 
         <div class="dashboard-tab-panel" id="staff-couriers-panel" role="tabpanel"
@@ -144,7 +145,7 @@ $user = Auth::requirePageRole('staff');
         <p>&copy; 2026 PandaExpress · Entregas com espírito de Natal</p>
     </footer>
     <script src="js/api.js?v=8"></script>
-    <script src="js/profile.js?v=8"></script>
+    <script src="js/profile.js?v=12"></script>
     <script src="js/staff.js?v=8"></script>
 </body>
 </html>

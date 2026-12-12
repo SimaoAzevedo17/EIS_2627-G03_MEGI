@@ -21,6 +21,9 @@ PHP 8.0+ with the `pdo_mysql` and `curl` extensions (both on by default in XAMPP
 
 ## 2. Demo accounts (password for all: `panda2026`)
 
+After signing in, every account (including the administrator) can change its own password in **Dados pessoais**.
+The new password must have at least 8 characters; re-importing the sample SQL restores the demo password.
+
 There are **two entrances**:
 
 * `login.html` (linked as "Entrar") – clients, couriers and staff. **Admin accounts are refused here**, as decided in

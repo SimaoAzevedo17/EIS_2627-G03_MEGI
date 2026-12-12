@@ -104,6 +104,34 @@ class AuthService
         return $this->users->findById($userId);
     }
 
+    public function changePassword(int $userId, array $data): void
+    {
+        $currentPassword = $data['current_password'] ?? null;
+        $newPassword = $data['new_password'] ?? null;
+        $confirmPassword = $data['confirm_password'] ?? null;
+
+        if (!is_string($currentPassword) || $currentPassword === '') {
+            throw new ApiException('Introduza a palavra-passe atual.', 422);
+        }
+        if (!is_string($newPassword) || preg_match('/^.{8,}$/us', $newPassword) !== 1) {
+            throw new ApiException('A nova palavra-passe deve ter pelo menos 8 caracteres.', 422);
+        }
+        if (!is_string($confirmPassword) || $newPassword !== $confirmPassword) {
+            throw new ApiException('A confirmação da nova palavra-passe não corresponde.', 422);
+        }
+
+        $passwordHash = $this->users->passwordHashById($userId);
+        if ($passwordHash === null || !password_verify($currentPassword, $passwordHash)) {
+            throw new ApiException('A palavra-passe atual está incorreta.', 422);
+        }
+        if (password_verify($newPassword, $passwordHash)) {
+            throw new ApiException('A nova palavra-passe deve ser diferente da atual.', 422);
+        }
+
+        $this->users->updatePasswordHash($userId, password_hash($newPassword, PASSWORD_DEFAULT));
+        session_regenerate_id(true);
+    }
+
     public function getUser(int $id): ?array
     {
         return $this->users->findById($id);

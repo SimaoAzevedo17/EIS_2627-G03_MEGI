@@ -10,6 +10,7 @@ Errors: `{ "error": "message" }` with HTTP 401 (not logged in), 403 (wrong role)
 | POST | auth/register | – | form: username, password, email, name, phone, nif, role, driving_license, citizen_card (+ citizen_card_number, citizen_card_expiry, driving_license_number for couriers) | creates an account |
 | POST | auth/logout | any | – | ends the session |
 | GET | auth/me | any | – | own data |
+| PUT | auth/password | any | current_password, new_password (min. 8 characters), confirm_password | changes own password after verifying the current one |
 | PUT | profile | any | name, email, phone, nif | edits own data |
 | GET | stats/public | – | – | routes today, couriers, vehicles by type |
 | GET | stats/admin | admin | – | dashboard numbers |

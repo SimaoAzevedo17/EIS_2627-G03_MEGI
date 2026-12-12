@@ -10,7 +10,7 @@ $user = Auth::requirePageRole('courier');
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Painel de estafeta PandaExpress para gerir entregas, rotas e provas de entrega.">
     <title>Painel do Estafeta | PandaExpress</title>
-    <link rel="stylesheet" href="style.css?v=9">
+    <link rel="stylesheet" href="style.css?v=13">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
           integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 </head>
@@ -101,6 +101,7 @@ $user = Auth::requirePageRole('courier');
                     </div>
                 </div>
             </form>
+            <?php require __DIR__ . '/password-change-form.php'; ?>
         </section>
 
         <section class="dashboard-panel courier-tab-panel" id="courier-vehicles-panel" role="tabpanel"
@@ -290,7 +291,7 @@ $user = Auth::requirePageRole('courier');
             integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <script src="js/api.js?v=8"></script>
     <script src="js/map.js?v=8"></script>
-    <script src="js/profile.js?v=8"></script>
+    <script src="js/profile.js?v=12"></script>
     <script src="js/courier.js?v=10"></script>
 </body>
 </html>

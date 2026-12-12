@@ -11,6 +11,7 @@ $router->add('POST', 'auth/admin-login', 'AuthController', 'adminLogin'); // adm
 $router->add('POST', 'auth/register', 'AuthController', 'register');
 $router->add('POST', 'auth/logout',   'AuthController', 'logout');
 $router->add('GET',  'auth/me',       'AuthController', 'me');
+$router->add('PUT',  'auth/password', 'AuthController', 'changePassword');
 $router->add('PUT',  'profile',       'AuthController', 'updateProfile');
 
 // Public data and dashboards

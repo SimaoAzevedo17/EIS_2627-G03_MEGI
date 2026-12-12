@@ -11,6 +11,12 @@ class UserDAO extends BaseDAO
         return $this->fetchOne('SELECT ' . self::PUBLIC_COLUMNS . ' FROM user WHERE id = ?', [$id]);
     }
 
+    public function passwordHashById(int $id): ?string
+    {
+        $row = $this->fetchOne('SELECT password_hash FROM user WHERE id = ?', [$id]);
+        return $row['password_hash'] ?? null;
+    }
+
     /** Includes password_hash: only used by the login. */
     public function findByUsername(string $username): ?array
     {
@@ -46,6 +52,11 @@ class UserDAO extends BaseDAO
             'UPDATE user SET name = ?, email = ?, phone = ?, nif = ? WHERE id = ?',
             [$name, $email, $phone, $nif, $id]
         );
+    }
+
+    public function updatePasswordHash(int $id, string $passwordHash): void
+    {
+        $this->execute('UPDATE user SET password_hash = ? WHERE id = ?', [$passwordHash, $id]);
     }
 
     public function updateCourierDocuments(int $id, string $citizenCard, string $citizenExpiry, string $drivingLicense): void

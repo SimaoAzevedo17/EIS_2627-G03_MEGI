@@ -10,7 +10,7 @@ $user = Auth::requirePageRole('admin');
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Painel de administração PandaExpress para gerir utilizadores e indicadores operacionais.">
     <title>Painel de Administração | PandaExpress</title>
-    <link rel="stylesheet" href="style.css?v=8">
+    <link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
     <header class="site-header">
@@ -176,6 +176,7 @@ $user = Auth::requirePageRole('admin');
                     </div>
                 </div>
             </form>
+            <?php require __DIR__ . '/password-change-form.php'; ?>
             </section>
         </div>
     </main>
@@ -184,7 +185,7 @@ $user = Auth::requirePageRole('admin');
         <p>&copy; 2026 PandaExpress · Entregas com espírito de Natal</p>
     </footer>
     <script src="js/api.js?v=8"></script>
-    <script src="js/profile.js?v=8"></script>
+    <script src="js/profile.js?v=12"></script>
     <script src="js/admin.js?v=8"></script>
 </body>
 </html>

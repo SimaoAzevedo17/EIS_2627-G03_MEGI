@@ -43,4 +43,11 @@ class AuthController
         $user = Auth::requireRole('client', 'courier', 'staff', 'admin');
         Response::json((new AuthService())->updateProfile($user['id'], $request->all()));
     }
+
+    public function changePassword(Request $request): void
+    {
+        $user = Auth::requireRole('client', 'courier', 'staff', 'admin');
+        (new AuthService())->changePassword($user['id'], $request->all());
+        Response::json(['message' => 'Palavra-passe alterada com sucesso.']);
+    }
 }

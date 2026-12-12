@@ -10,7 +10,7 @@ $user = Auth::requirePageRole('client');
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Submeta e acompanhe encomendas na PandaExpress.">
     <title>Área de Cliente | PandaExpress</title>
-    <link rel="stylesheet" href="style.css?v=8">
+    <link rel="stylesheet" href="style.css?v=13">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
           integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 </head>
@@ -81,6 +81,7 @@ $user = Auth::requirePageRole('client');
                     </div>
                 </div>
             </form>
+            <?php require __DIR__ . '/password-change-form.php'; ?>
         </section>
 
         <div class="dashboard-tab-panel" id="client-order-panel" role="tabpanel"
@@ -176,7 +177,7 @@ $user = Auth::requirePageRole('client');
             integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
     <script src="js/api.js?v=8"></script>
     <script src="js/map.js?v=8"></script>
-    <script src="js/profile.js?v=8"></script>
+    <script src="js/profile.js?v=12"></script>
     <script src="js/client.js?v=8"></script>
 </body>
 </html>
