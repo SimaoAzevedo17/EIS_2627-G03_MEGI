@@ -1775,6 +1775,63 @@ select:focus-visible,
     height: 1.1rem;
 }
 
+.capacity-meters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.capacity-meter {
+    --capacity-color: #27864b;
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--border, #d8dee8);
+    border-radius: 8px;
+    background: #fff;
+}
+
+.capacity-meter[data-state="warning"] {
+    --capacity-color: #d88914;
+}
+
+.capacity-meter[data-state="over"] {
+    --capacity-color: #c0392b;
+}
+
+.capacity-meter-heading {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.5rem;
+    font-weight: 600;
+}
+
+.capacity-progress {
+    display: block;
+    width: 100%;
+    height: 0.8rem;
+    overflow: hidden;
+    border: 0;
+    border-radius: 999px;
+    background: #e7ebf0;
+    accent-color: var(--capacity-color);
+}
+
+.capacity-progress::-webkit-progress-bar {
+    border-radius: 999px;
+    background: #e7ebf0;
+}
+
+.capacity-progress::-webkit-progress-value {
+    border-radius: 999px;
+    background: var(--capacity-color);
+}
+
+.capacity-progress::-moz-progress-bar {
+    border-radius: 999px;
+    background: var(--capacity-color);
+}
+
 .doc-state-expired {
     color: #a12a1d;
     font-weight: 700;

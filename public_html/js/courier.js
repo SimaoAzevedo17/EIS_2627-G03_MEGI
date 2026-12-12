@@ -11,6 +11,7 @@ const routeSummary = document.getElementById('route-summary');
 const routeOrders = document.getElementById('route-orders');
 const availableList = document.getElementById('courier-available-orders');
 const poolTotal = document.getElementById('pool-total');
+const poolVehicle = document.getElementById('pool-vehicle');
 const completedBody = document.getElementById('completed-orders-body');
 const vehiclesBody = document.getElementById('courier-vehicles-list');
 let activeRoute = null;
@@ -67,7 +68,10 @@ function fillVehicleSelects(usableVehicles) {
             select.add(new Option('Sem veículos aprovados e válidos', ''));
         }
         usableVehicles.forEach((v) => {
-            select.add(new Option(`${v.type_name} ${v.license_plate} (${UI.number(v.max_weight_kg)} kg / ${UI.number(v.max_volume_m3, 3)} m³)`, v.id));
+            const option = new Option(`${v.type_name} ${v.license_plate} (${UI.number(v.max_weight_kg)} kg / ${UI.number(v.max_volume_m3, 3)} m³)`, v.id);
+            option.dataset.maxWeightKg = v.max_weight_kg;
+            option.dataset.maxVolumeM3 = v.max_volume_m3;
+            select.add(option);
         });
         // Explain why the box is locked (one active route = one vehicle).
         let note = select.parentNode.querySelector('.vehicle-lock-note');
@@ -89,6 +93,7 @@ function fillVehicleSelects(usableVehicles) {
             }
         }
     });
+    updatePoolTotal();
 }
 
 async function loadVehicleTypes() {
@@ -297,17 +302,68 @@ async function loadRoute() {
             .filter((o) => !['completed', 'returned'].includes(o.status))
             .forEach((order) => routeOrders.append(buildRouteOrderCard(order)));
     }
+    updatePoolTotal();
     drawActiveRoute();
 }
 
 // ------------------------------------------------------------------ available orders (WP2 pooling)
 function updatePoolTotal() {
     const selected = availableOrders.filter((o) => document.getElementById(`pool-${o.id}`)?.checked);
-    const weight = selected.reduce((sum, o) => sum + Number(o.total_weight_kg), 0);
+    const weight = selected.reduce((sum, o) => sum + Number(o.real_weight_kg ?? o.total_weight_kg), 0);
     const volume = selected.reduce((sum, o) => sum + Number(o.total_volume_m3), 0);
-    poolTotal.textContent = selected.length
-        ? `Selecionadas: ${selected.length} · ${UI.number(weight)} kg · ${UI.number(volume, 3)} m³`
-        : '';
+    const vehicleOption = poolVehicle.selectedOptions[0];
+    const capacity = activeRoute
+        ? { weight: Number(activeRoute.max_weight_kg), volume: Number(activeRoute.max_volume_m3) }
+        : {
+            weight: Number(vehicleOption?.dataset.maxWeightKg),
+            volume: Number(vehicleOption?.dataset.maxVolumeM3)
+        };
+    const routeLoad = activeRoute?.load ?? { weight_kg: 0, volume_m3: 0 };
+    const totalWeight = Number(routeLoad.weight_kg) + weight;
+    const totalVolume = Number(routeLoad.volume_m3) + volume;
+
+    updateCapacityMeter('weight', totalWeight, capacity.weight, 'kg', 2);
+    updateCapacityMeter('volume', totalVolume, capacity.volume, 'm³', 3);
+
+    if (!Number.isFinite(capacity.weight) || capacity.weight <= 0
+        || !Number.isFinite(capacity.volume) || capacity.volume <= 0) {
+        poolTotal.textContent = 'Selecione um veículo aprovado e válido para consultar a capacidade.';
+        return;
+    }
+
+    const overCapacity = totalWeight > capacity.weight || totalVolume > capacity.volume;
+    const nearCapacity = totalWeight > capacity.weight * 0.8 || totalVolume > capacity.volume * 0.8;
+    const loadSummary = selected.length
+        ? activeRoute
+            ? `Carga da rota ativa + ${selected.length} encomenda(s) selecionada(s).`
+            : `${selected.length} encomenda(s) selecionada(s).`
+        : activeRoute
+            ? 'A mostrar a carga atual da rota; ainda não selecionou novas encomendas.'
+            : 'Selecione encomendas para ver a carga total prevista.';
+    const status = overCapacity
+        ? 'Capacidade do veículo excedida. '
+        : (nearCapacity ? 'Atenção: carga acima de 80% da capacidade. ' : '');
+    poolTotal.textContent = `${status}${loadSummary}`;
+}
+
+function updateCapacityMeter(metric, total, limit, unit, decimals) {
+    const meter = document.getElementById(`pool-${metric}-meter`);
+    const progress = document.getElementById(`pool-${metric}-progress`);
+    const label = document.getElementById(`pool-${metric}-label`);
+    if (!Number.isFinite(limit) || limit <= 0) {
+        meter.dataset.state = 'normal';
+        progress.value = 0;
+        progress.setAttribute('aria-valuetext', 'Capacidade indisponível');
+        label.textContent = 'Limite indisponível';
+        return;
+    }
+
+    const percentage = total / limit * 100;
+    const state = percentage > 100 ? 'over' : (percentage > 80 ? 'warning' : 'normal');
+    meter.dataset.state = state;
+    progress.value = Math.min(percentage, 100);
+    progress.setAttribute('aria-valuetext', `${UI.number(total, decimals)} / ${UI.number(limit, decimals)} ${unit}`);
+    label.textContent = `${UI.number(total, decimals)} / ${UI.number(limit, decimals)} ${unit} · ${UI.number(percentage, 0)}%`;
 }
 
 async function loadAvailable() {
@@ -357,6 +413,8 @@ document.getElementById('pool-submit').addEventListener('click', async () => {
         UI.message(alertBox, error.message, 'error'); // e.g. capacity exceeded
     }
 });
+
+poolVehicle.addEventListener('change', updatePoolTotal);
 
 // ------------------------------------------------------------------ history
 async function loadHistory() {

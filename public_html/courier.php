@@ -10,7 +10,7 @@ $user = Auth::requirePageRole('courier');
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Painel de estafeta PandaExpress para gerir entregas, rotas e provas de entrega.">
     <title>Painel do Estafeta | PandaExpress</title>
-    <link rel="stylesheet" href="style.css?v=8">
+    <link rel="stylesheet" href="style.css?v=9">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
           integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 </head>
@@ -247,7 +247,25 @@ $user = Auth::requirePageRole('courier');
                 </div>
                 <button class="primary-button" id="pool-submit" type="button">Juntar selecionadas à rota</button>
             </div>
-            <p class="section-description" id="pool-total"></p>
+            <div class="capacity-meters" id="pool-capacity-meters" aria-label="Capacidade estimada da rota">
+                <div class="capacity-meter" id="pool-weight-meter" data-state="normal">
+                    <div class="capacity-meter-heading">
+                        <span id="pool-weight-heading">Peso</span>
+                        <span id="pool-weight-label">—</span>
+                    </div>
+                    <progress class="capacity-progress" id="pool-weight-progress" max="100" value="0"
+                              aria-labelledby="pool-weight-heading"></progress>
+                </div>
+                <div class="capacity-meter" id="pool-volume-meter" data-state="normal">
+                    <div class="capacity-meter-heading">
+                        <span id="pool-volume-heading">Volume</span>
+                        <span id="pool-volume-label">—</span>
+                    </div>
+                    <progress class="capacity-progress" id="pool-volume-progress" max="100" value="0"
+                              aria-labelledby="pool-volume-heading"></progress>
+                </div>
+            </div>
+            <p class="section-description" id="pool-total" role="status" aria-live="polite"></p>
             <div class="order-list" id="courier-available-orders" aria-live="polite"></div>
         </section>
 
@@ -272,6 +290,6 @@ $user = Auth::requirePageRole('courier');
     <script src="js/api.js?v=8"></script>
     <script src="js/map.js?v=8"></script>
     <script src="js/profile.js?v=8"></script>
-    <script src="js/courier.js?v=8"></script>
+    <script src="js/courier.js?v=9"></script>
 </body>
 </html>
