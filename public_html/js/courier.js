@@ -12,10 +12,12 @@ const routeOrders = document.getElementById('route-orders');
 const availableList = document.getElementById('courier-available-orders');
 const poolTotal = document.getElementById('pool-total');
 const poolVehicle = document.getElementById('pool-vehicle');
+const poolVehicleRecommendation = document.getElementById('pool-vehicle-recommendation');
 const completedBody = document.getElementById('completed-orders-body');
 const vehiclesBody = document.getElementById('courier-vehicles-list');
 let activeRoute = null;
 let availableOrders = [];
+let poolVehicleManuallySelected = false;
 
 // ------------------------------------------------------------------ map
 const courierMap = PandaMap.create('courier-map');
@@ -68,7 +70,9 @@ function fillVehicleSelects(usableVehicles) {
             select.add(new Option('Sem veículos aprovados e válidos', ''));
         }
         usableVehicles.forEach((v) => {
-            const option = new Option(`${v.type_name} ${v.license_plate} (${UI.number(v.max_weight_kg)} kg / ${UI.number(v.max_volume_m3, 3)} m³)`, v.id);
+            const label = `${v.type_name} ${v.license_plate} (${UI.number(v.max_weight_kg)} kg / ${UI.number(v.max_volume_m3, 3)} m³)`;
+            const option = new Option(label, v.id);
+            option.dataset.baseLabel = label;
             option.dataset.maxWeightKg = v.max_weight_kg;
             option.dataset.maxVolumeM3 = v.max_volume_m3;
             select.add(option);
@@ -311,6 +315,35 @@ function updatePoolTotal() {
     const selected = availableOrders.filter((o) => document.getElementById(`pool-${o.id}`)?.checked);
     const weight = selected.reduce((sum, o) => sum + Number(o.real_weight_kg ?? o.total_weight_kg), 0);
     const volume = selected.reduce((sum, o) => sum + Number(o.total_volume_m3), 0);
+    const routeLoad = activeRoute?.load ?? { weight_kg: 0, volume_m3: 0 };
+    const totalWeight = Number(routeLoad.weight_kg) + weight;
+    const totalVolume = Number(routeLoad.volume_m3) + volume;
+    const recommendedVehicle = !activeRoute && selected.length
+        ? findRecommendedVehicle(totalWeight, totalVolume)
+        : null;
+
+    updateRecommendedVehicleOption(recommendedVehicle);
+    if (recommendedVehicle && !poolVehicleManuallySelected) {
+        poolVehicle.value = recommendedVehicle.value;
+    }
+
+    if (activeRoute) {
+        poolVehicleRecommendation.hidden = false;
+        poolVehicleRecommendation.textContent = `A rota ativa mantém o veículo ${activeRoute.type_name} ${activeRoute.license_plate}. A capacidade considera a carga existente e as encomendas selecionadas.`;
+    } else if (selected.length && !recommendedVehicle) {
+        poolVehicleRecommendation.hidden = false;
+        poolVehicleRecommendation.textContent = 'Nenhum veículo aprovado e válido suporta o peso e o volume desta seleção.';
+    } else if (recommendedVehicle) {
+        poolVehicleRecommendation.hidden = false;
+        const recommendation = recommendedVehicle.dataset.baseLabel;
+        poolVehicleRecommendation.textContent = poolVehicle.value === recommendedVehicle.value
+            ? `Recomendado para esta carga: ${recommendation}.`
+            : `Recomendado para esta carga: ${recommendation}. A sua escolha atual foi mantida.`;
+    } else {
+        poolVehicleRecommendation.textContent = '';
+        poolVehicleRecommendation.hidden = true;
+    }
+
     const vehicleOption = poolVehicle.selectedOptions[0];
     const capacity = activeRoute
         ? { weight: Number(activeRoute.max_weight_kg), volume: Number(activeRoute.max_volume_m3) }
@@ -318,9 +351,6 @@ function updatePoolTotal() {
             weight: Number(vehicleOption?.dataset.maxWeightKg),
             volume: Number(vehicleOption?.dataset.maxVolumeM3)
         };
-    const routeLoad = activeRoute?.load ?? { weight_kg: 0, volume_m3: 0 };
-    const totalWeight = Number(routeLoad.weight_kg) + weight;
-    const totalVolume = Number(routeLoad.volume_m3) + volume;
 
     updateCapacityMeter('weight', totalWeight, capacity.weight, 'kg', 2);
     updateCapacityMeter('volume', totalVolume, capacity.volume, 'm³', 3);
@@ -344,6 +374,29 @@ function updatePoolTotal() {
         ? 'Capacidade do veículo excedida. '
         : (nearCapacity ? 'Atenção: carga acima de 80% da capacidade. ' : '');
     poolTotal.textContent = `${status}${loadSummary}`;
+}
+
+function findRecommendedVehicle(weight, volume) {
+    return Array.from(poolVehicle.options)
+        .filter((option) => {
+            const maxWeight = Number(option.dataset.maxWeightKg);
+            const maxVolume = Number(option.dataset.maxVolumeM3);
+            return option.value !== '' && Number.isFinite(maxWeight) && maxWeight > 0
+                && Number.isFinite(maxVolume) && maxVolume > 0
+                && maxWeight >= weight && maxVolume >= volume;
+        })
+        .sort((a, b) => Number(a.dataset.maxWeightKg) - Number(b.dataset.maxWeightKg)
+            || Number(a.dataset.maxVolumeM3) - Number(b.dataset.maxVolumeM3))[0] ?? null;
+}
+
+function updateRecommendedVehicleOption(recommendedVehicle) {
+    Array.from(poolVehicle.options).forEach((option) => {
+        if (option.dataset.baseLabel) {
+            option.textContent = option === recommendedVehicle
+                ? `${option.dataset.baseLabel} — Recomendado`
+                : option.dataset.baseLabel;
+        }
+    });
 }
 
 function updateCapacityMeter(metric, total, limit, unit, decimals) {
@@ -380,7 +433,10 @@ async function loadAvailable() {
         checkbox.id = `pool-${order.id}`;
         checkbox.value = order.id;
         checkbox.checked = checkedIds.includes(String(order.id)); // keep the selection on refresh
-        checkbox.addEventListener('change', updatePoolTotal);
+        checkbox.addEventListener('change', () => {
+            poolVehicleManuallySelected = false;
+            updatePoolTotal();
+        });
         const body = UI.el('div');
         const label = UI.el('label', `#${order.id} — ${UI.number(order.total_weight_kg)} kg · ${UI.number(order.total_volume_m3, 3)} m³ · ${UI.number(order.distance_km)} km`);
         label.htmlFor = checkbox.id;
@@ -414,7 +470,10 @@ document.getElementById('pool-submit').addEventListener('click', async () => {
     }
 });
 
-poolVehicle.addEventListener('change', updatePoolTotal);
+poolVehicle.addEventListener('change', () => {
+    poolVehicleManuallySelected = true;
+    updatePoolTotal();
+});
 
 // ------------------------------------------------------------------ history
 async function loadHistory() {

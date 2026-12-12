@@ -87,7 +87,7 @@ every page checks the role with `Auth::requirePageRole()`; the admin can only si
 | Public stats (home page) | `StatsService::publicStats`, `StatsDAO` |
 | Pricing formula + admin rates | `PricingService`, `OsrmService`, `SettingsDAO` |
 | WP1 MockGateway payment | `MockGatewayClient`, `PaymentService`, `PaymentController` (offline fallback: `MOCKGATEWAY_OFFLINE` in config) |
-| WP2 route pooling + capacity | `RouteService::addOrders`, `RouteDAO::currentLoad`, map in `js/map.js` + `js/courier.js` |
+| WP2 route pooling + capacity + vehicle recommendation | `RouteService::addOrders`, `RouteDAO::currentLoad`, map in `js/map.js` + `js/courier.js` (recommends the smallest approved vehicle that fits the combined selected load) |
 | WP3 nearest courier, 60 s offer | `DispatchService`, `DispatchOfferDAO`, polling in `js/courier.js` (offers respect the capacity left on the courier's active route; a courier is asked again after `REOFFER_SECONDS`, 300 s) |
 | WP4 re-weighing / RTO | `RtoService::weigh`, `OrderDAO::putOnRtoHold`, `PaymentService::confirm` (purpose `rto`), `RouteService::complete` (status `returned`), `RouteService::removeIfOverCapacity` |
 | Admin dashboard | `StatsService::adminStats`, `js/admin.js` |
@@ -100,7 +100,7 @@ every page checks the role with `Auth::requirePageRole()`; the admin can only si
    (shows the formula step by step) → *Criar encomenda e pagar* → MockGateway → approve → back with "Pagamento confirmado".
 3. Log in as the nearest courier (`e_carlos`, `e_diana` or `e_eduardo`, depending on where each one is) in another browser / private window
    → the 60 s proposal appears → choose vehicle → *Aceitar*.
-4. Tick the available orders → *Juntar selecionadas à rota*. The list only shows orders that are not being offered to another
+4. Tick the available orders → the vehicle recommendation updates for the combined weight and volume; then click *Juntar selecionadas à rota*. The list only shows orders that are not being offered to another
    courier at that moment, so it may show fewer orders than expected. To show the capacity error, use `e_diana` and her bicycle
    (15 kg / 0.08 m³) and select orders above that limit (e.g. the three seed orders 16, 17 and 18 together exceed the volume).
    When her page opens she only sees order 16, because 17 and 18 are being offered to the other couriers; they appear in

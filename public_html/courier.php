@@ -244,6 +244,7 @@ $user = Auth::requirePageRole('courier');
                 <div class="field">
                     <label for="pool-vehicle">Veículo da rota</label>
                     <select id="pool-vehicle" data-usable-vehicles></select>
+                    <p class="field-hint" id="pool-vehicle-recommendation" role="status" aria-live="polite" hidden></p>
                 </div>
                 <button class="primary-button" id="pool-submit" type="button">Juntar selecionadas à rota</button>
             </div>
@@ -290,6 +291,6 @@ $user = Auth::requirePageRole('courier');
     <script src="js/api.js?v=8"></script>
     <script src="js/map.js?v=8"></script>
     <script src="js/profile.js?v=8"></script>
-    <script src="js/courier.js?v=9"></script>
+    <script src="js/courier.js?v=10"></script>
 </body>
 </html>
