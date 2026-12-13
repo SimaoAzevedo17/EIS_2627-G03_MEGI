@@ -10,7 +10,7 @@ $user = Auth::requirePageRole('admin');
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Painel de administração PandaExpress para gerir utilizadores e indicadores operacionais.">
     <title>Painel de Administração | PandaExpress</title>
-    <link rel="stylesheet" href="style.css?v=13">
+    <link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
     <header class="site-header">
@@ -32,8 +32,22 @@ $user = Auth::requirePageRole('admin');
             <p>Olá, <?= htmlspecialchars($user['name']) ?>. Gira aprovações, preços e dados, e acompanhe a operação em tempo real.</p>
         </div>
 
-        <div class="dashboard-grid">
-            <section class="dashboard-panel dashboard-panel-wide" aria-labelledby="kpi-heading">
+        <div class="dashboard-tabs admin-dashboard-tabs" role="tablist" aria-label="Secções do painel de administração">
+            <button class="dashboard-tab" id="admin-profile-tab" type="button" role="tab"
+                    aria-selected="false" aria-controls="admin-profile-panel" tabindex="-1">Dados pessoais</button>
+            <button class="dashboard-tab" id="admin-dashboard-tab" type="button" role="tab"
+                    aria-selected="true" aria-controls="admin-dashboard-panel">Indicadores operacionais</button>
+            <button class="dashboard-tab" id="admin-approvals-tab" type="button" role="tab"
+                    aria-selected="false" aria-controls="admin-approvals-panel" tabindex="-1">Aprovações de staff</button>
+            <button class="dashboard-tab" id="admin-pricing-tab" type="button" role="tab"
+                    aria-selected="false" aria-controls="admin-pricing-panel" tabindex="-1">Preçário</button>
+            <button class="dashboard-tab" id="admin-csv-tab" type="button" role="tab"
+                    aria-selected="false" aria-controls="admin-csv-panel" tabindex="-1">Importar/exportar CSV</button>
+        </div>
+
+        <div class="dashboard-tab-panel" id="admin-dashboard-panel" role="tabpanel"
+             aria-labelledby="admin-dashboard-tab" tabindex="0">
+            <section class="dashboard-panel" aria-labelledby="kpi-heading">
                 <h3 class="section-heading" id="kpi-heading">Indicadores operacionais</h3>
                 <p class="section-description">Calculados em tempo real a partir da base de dados.</p>
                 <div class="form-alert" id="kpi-alert" role="status" aria-live="polite"></div>
@@ -73,7 +87,10 @@ $user = Auth::requirePageRole('admin');
                     </figure>
                 </div>
             </section>
+        </div>
 
+        <div class="dashboard-tab-panel" id="admin-approvals-panel" role="tabpanel"
+             aria-labelledby="admin-approvals-tab" tabindex="0" hidden>
             <section class="dashboard-panel" aria-labelledby="staff-approvals-heading">
                 <h3 class="section-heading" id="staff-approvals-heading">Acessos pendentes (staff)</h3>
                 <p class="section-description">Novos membros do staff só entram após a sua aprovação.</p>
@@ -87,7 +104,10 @@ $user = Auth::requirePageRole('admin');
                     </table>
                 </div>
             </section>
+        </div>
 
+        <div class="dashboard-tab-panel" id="admin-pricing-panel" role="tabpanel"
+             aria-labelledby="admin-pricing-tab" tabindex="0" hidden>
             <section class="dashboard-panel" aria-labelledby="pricing-heading">
                 <h3 class="section-heading" id="pricing-heading">Preçário</h3>
                 <p class="section-description">Preço = taxa base + km × preço/km + máx(peso real, volume × 200) × preço/kg. Aplica-se a novas encomendas.</p>
@@ -109,37 +129,48 @@ $user = Auth::requirePageRole('admin');
                     <button class="primary-button" type="submit">Guardar preçário</button>
                 </form>
             </section>
+        </div>
 
+        <div class="dashboard-tab-panel" id="admin-csv-panel" role="tabpanel"
+             aria-labelledby="admin-csv-tab" tabindex="0" hidden>
             <section class="dashboard-panel" aria-labelledby="csv-heading">
-                <h3 class="section-heading" id="csv-heading">Importar / exportar CSV</h3>
-                <p class="section-description">Ficheiros separados por ";" com a primeira linha de cabeçalho. Exemplos em <code>database/csv-examples</code>.</p>
-                <h4 class="form-heading">Exportar</h4>
-                <div class="admin-panel-actions">
-                    <a class="secondary-button" href="api/index.php/csv/export?entity=users">Utilizadores</a>
-                    <a class="secondary-button" href="api/index.php/csv/export?entity=staff">Staff</a>
-                    <a class="secondary-button" href="api/index.php/csv/export?entity=vehicles">Veículos</a>
-                    <a class="secondary-button" href="api/index.php/csv/export?entity=orders">Encomendas</a>
-                </div>
-                <h4 class="form-heading">Importar</h4>
-                <form class="dashboard-form" id="csv-import-form" novalidate>
-                    <div class="form-alert" role="alert" aria-live="polite"></div>
-                    <div class="field">
-                        <label for="csv-entity">Dados <span class="required-mark" aria-hidden="true">*</span></label>
-                        <select id="csv-entity" name="entity" required>
-                            <option value="users">Utilizadores</option>
-                            <option value="staff">Staff</option>
-                            <option value="vehicles">Veículos</option>
-                            <option value="orders">Encomendas</option>
-                        </select>
+                <h3 class="section-heading" id="csv-heading">Importar e exportar dados do sistema</h3>
+                <section class="csv-operation" aria-labelledby="csv-export-heading">
+                    <h4 class="form-heading" id="csv-export-heading">Exportar dados</h4>
+                    <p class="section-description">Cada botão descarrega um ficheiro CSV com todos os registos desse tipo guardados no sistema. Por exemplo, “Veículos” exporta a lista de todos os veículos registados e não removidos — não um veículo específico.</p>
+                    <div class="admin-panel-actions">
+                        <a class="secondary-button" href="api/index.php/csv/export?entity=users">Utilizadores</a>
+                        <a class="secondary-button" href="api/index.php/csv/export?entity=staff">Staff</a>
+                        <a class="secondary-button" href="api/index.php/csv/export?entity=vehicles">Veículos</a>
+                        <a class="secondary-button" href="api/index.php/csv/export?entity=orders">Encomendas</a>
                     </div>
-                    <div class="field">
-                        <label for="csv-file">Ficheiro CSV <span class="required-mark" aria-hidden="true">*</span></label>
-                        <input id="csv-file" name="file" type="file" accept=".csv,text/csv" required>
-                    </div>
-                    <button class="primary-button" type="submit">Importar</button>
-                </form>
+                </section>
+                <section class="csv-operation" aria-labelledby="csv-import-heading">
+                    <h4 class="form-heading" id="csv-import-heading">Importar dados</h4>
+                    <p class="section-description">Carregue registos em lote através de um ficheiro CSV. A importação acrescenta registos; não altera os já existentes. O ficheiro deve ter cabeçalho e usar “;” como separador. Exemplos em <code>database/csv-examples</code>.</p>
+                    <form class="dashboard-form" id="csv-import-form" novalidate>
+                        <div class="form-alert" role="alert" aria-live="polite"></div>
+                        <div class="field">
+                            <label for="csv-entity">Tipo de dados <span class="required-mark" aria-hidden="true">*</span></label>
+                            <select id="csv-entity" name="entity" required>
+                                <option value="users">Utilizadores</option>
+                                <option value="staff">Staff</option>
+                                <option value="vehicles">Veículos</option>
+                                <option value="orders">Encomendas</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="csv-file">Ficheiro CSV <span class="required-mark" aria-hidden="true">*</span></label>
+                            <input id="csv-file" name="file" type="file" accept=".csv,text/csv" required>
+                        </div>
+                        <button class="primary-button" type="submit">Importar</button>
+                    </form>
+                </section>
             </section>
+        </div>
 
+        <div class="dashboard-tab-panel" id="admin-profile-panel" role="tabpanel"
+             aria-labelledby="admin-profile-tab" tabindex="0" hidden>
             <section class="dashboard-panel" aria-labelledby="profile-heading">
                 <h3 class="section-heading" id="profile-heading">Os meus dados pessoais</h3>
             <form class="dashboard-form profile-form" data-profile-form data-profile-role="admin" novalidate>
@@ -186,6 +217,6 @@ $user = Auth::requirePageRole('admin');
     </footer>
     <script src="js/api.js?v=8"></script>
     <script src="js/profile.js?v=12"></script>
-    <script src="js/admin.js?v=8"></script>
+    <script src="js/admin.js?v=9"></script>
 </body>
 </html>

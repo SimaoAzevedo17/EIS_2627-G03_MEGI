@@ -187,5 +187,6 @@ csvForm.addEventListener('submit', async (event) => {
 });
 
 Api.get('pricing').then(fillPricing);
+UI.tabs('.dashboard-tab');
 loadStats();
 loadPendingStaff();
